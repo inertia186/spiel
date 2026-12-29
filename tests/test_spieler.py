@@ -6,8 +6,8 @@ import subprocess
 import tempfile
 import unittest
 
-from spieler import DEMOS, ENGINE, EXAMPLES, cartridge, compile_story
-from spieler_monkey import lives, monkey, record_life, replay
+from spiel.scene import DEMOS, ENGINE, EXAMPLES, cartridge, compile_story
+from spiel.lives import lives, monkey, record_life, replay
 
 PICO8 = os.getenv("PICO8_BIN", "/Applications/PICO-8.app/Contents/MacOS/pico8")
 HELPERS = """
@@ -36,12 +36,13 @@ _init=nil _update=nil _draw=nil
 
 
 class SpielerTests(unittest.TestCase):
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
     def test_lives(self):
         with tempfile.TemporaryDirectory() as tmp:
             for demo in DEMOS:
                 cart = cartridge(demo)
                 self.assertNotIn("spieler lives complete", cart)
-                routes = lives(EXAMPLES / f"{demo}.lives.spiel")
+                routes = lives(EXAMPLES / demo / f"{demo}.lives.spiel")
                 routes["monkey"] = monkey(1, 360), []
                 for name, (inputs, checks) in routes.items():
                     with self.subTest(demo=demo, life=name):
@@ -50,6 +51,7 @@ class SpielerTests(unittest.TestCase):
                         self.assertEqual(json.loads(path.read_text()), result)
                         self.assertEqual(len(result["states"]), len(inputs))
 
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
     def test_replay_guards(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "life.json"
@@ -124,6 +126,7 @@ class SpielerTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, output)
             self.assertIn("SPIELER PASS", output.splitlines(), output)
 
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
     def test_ride(self):
         self.native("ride", """
 assert(s.room=="riverbank" and s.frame.window=="idle","first view")
@@ -165,6 +168,7 @@ _init()
 assert(not s.flags.waved_back and s.frame.window=="idle","new game")
 """)
 
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
     def test_station(self):
         self.native("station", """
 tap(4) tap(3)

@@ -1,0 +1,18 @@
+life last_boat
+  tap right
+  expect target door
+  expect visible key false
+  tap left
+  tap z
+  expect frame lamp lit
+  expect visible key true
+  tap right
+  tap z
+  expect has key true
+  tap right
+  expect target door
+  tap x
+  expect item key
+  tap z
+  expect frame door open
+  expect speaker player

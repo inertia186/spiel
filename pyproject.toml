@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "inertia186-spiel"
+version = "0.1.0"
+description = "Pack game data, build Spieler adventures and replay Monkey Lives on PICO-8"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.scripts]
+spiel = "spiel.cli:main"
+
+[project.urls]
+Repository = "https://github.com/inertia186/spiel"
+
+[tool.setuptools]
+include-package-data = false
+package-dir = {"" = "src"}
+
+[tool.setuptools.package-data]
+spiel = ["runtime/pico8/*.lua", "examples/*/*.spiel", "examples/*/*.p8"]

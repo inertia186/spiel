@@ -2,13 +2,13 @@
 
 **Scripted PICO-8 Interactive Event Language**
 
-Use the [SPIEL framework](VISION.md) to pack game data or describe
-interactive scenes. The [precompiler](PRECOMPILER.md) handles the parts
-known at build time. [Spieler](SPIELER.md) interprets compiled scenes
+Use the [SPIEL framework](../../VISION.md) to pack game data or describe
+interactive scenes. The [precompiler](../../docs/compiler/PRECOMPILER.md) handles the parts
+known at build time. [Spieler](../../docs/engines/SPIELER.md) interprets compiled scenes
 during play.
 
-The first implementation has two build paths. The [table packer](../../scripts/spiel.py)
-handles Feynjong and Oscillarium. The [scene compiler](../../scripts/spieler.py)
+The first implementation has two build paths. The [table packer](../../src/spiel/pack.py)
+handles Feynjong and Oscillarium. The [scene compiler](../../src/spiel/scene.py)
 builds the ride and station examples. Combining both kinds of statement
 in one source file is still a proposal.
 
@@ -20,14 +20,14 @@ fixed sprite slots in each demo's template.
 
 ## Example programs
 
-- [Feynjong](../../pico8/feynjong/feynjong.spiel) asks for one generated table. Its
+- [Feynjong](https://github.com/inertia186/cartport/blob/4bbdeaa/pico8/feynjong/feynjong.spiel) asks for one generated table. Its
   existing Lua code runs the game.
-- [Oscillarium](../../pico8/oscillarium/oscillarium.spiel) packs two tables.
+- [Oscillarium](https://github.com/inertia186/cartport/blob/4bbdeaa/pico8/oscillarium/oscillarium.spiel) packs two tables.
   Its exhibits refer to waves by name.
-- [Riverbank](examples/ride/riverbank.spiel) and [kitchen](examples/ride/kitchen.spiel)
+- [Riverbank](../../src/spiel/examples/ride/riverbank.spiel) and [kitchen](../../src/spiel/examples/ride/kitchen.spiel)
   form one game. A player can open a window upstairs, wave at a passing
   child and see the open window from the river.
-- [Station](examples/station.spiel) is a separate game. An announcement
+- [Station](../../src/spiel/examples/station/station.spiel) is a separate game. An announcement
   can interrupt a conversation or a luggage exchange.
 
 Here is the entire wave interaction from the player's side.
@@ -87,12 +87,12 @@ pack "PATH" as OUTPUT
 
 The game registers each output with its packer and destination. Paths
 resolve inside the cart root. For Feynjong, `pack "deals.json" as deals`
-passes the existing JSON to the [deal packer](../../scripts/feynjong_deals.py)
+passes the existing JSON to the [deal packer](https://github.com/inertia186/cartport/blob/4bbdeaa/scripts/feynjong_deals.py)
 and replaces only the contents of the marked `deals` table. SPIEL has
 no tile vocabulary. Another game could register a sprite region or sound
 slots in the same way.
 
-Any number of pack instructions can accompany a story. A program of
+Build pack instructions separately from a story. A program of
 pack instructions alone ends here. It adds no interpreter, entry point
 or event data. A build checks every input, reference and write region
 before changing the cart. Reject unknown outputs, paths outside the
@@ -252,7 +252,7 @@ the next instruction is `give suitcase`.
 
 ## Writing a life
 
-Keep [Monkey Lives](SPIELER.md#monkey-lives) in a separate
+Keep [Monkey Lives](../../docs/engines/SPIELER.md#monkey-lives) in a separate
 `.lives.spiel` file. The test runner reads these files. The story
 compiler rejects test instructions so they cannot ship with a game.
 

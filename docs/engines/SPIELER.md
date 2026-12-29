@@ -1,16 +1,16 @@
 # Spieler
 
-Spieler is the optional adventure engine in the [SPIEL framework](VISION.md).
-It runs scenes written in the [SPIEL language](SPIEL.md) on PICO-8.
+Spieler is the optional adventure engine in the [SPIEL framework](../../VISION.md).
+It runs scenes written in the [SPIEL language](../../docs/language/SPIEL.md) on PICO-8.
 
 The name comes from Disney's ride spielers, the cast members who narrate
 the ride. In our first adventure, Spieler has to keep the story going
 after the player gets off the boat.
 
-Authors write `.spiel` files. The [scene compiler](../../scripts/spieler.py)
-turns them into cartridge data. [Spieler](../../pico8/common/spieler.lua)
+Authors write `.spiel` files. The [scene compiler](../../src/spiel/scene.py)
+turns them into cartridge data. [Spieler](../../src/spiel/runtime/pico8/spieler.lua)
 runs the compiled scenes during play. Feynjong uses the [pack-only
-precompiler](PRECOMPILER.md) and ships without Spieler.
+precompiler](../../docs/compiler/PRECOMPILER.md) and ships without Spieler.
 
 ## Try the first two sketches
 
@@ -24,8 +24,8 @@ To run from the repository root, use Python 3.10 or newer and native
 PICO-8. Set `PICO8_BIN` if it lives outside the default macOS location.
 
 ```sh
-make run CART=spieler
-make run CART=spieler-station
+spiel run ride
+spiel run station
 ```
 
 Use left and right to select a target, up and down to select a verb or
@@ -42,30 +42,22 @@ and press **Z** to use it.
   Pick up the claim ticket, press **X** and use it on the porter.
 
 These are small engine demonstrations. The full ride sequence and the
-dragon's adventure remain in the [game vision](../untitled-adventure/VISION.md).
+dragon's adventure remain in the [game vision](https://github.com/inertia186/cartport/blob/4bbdeaa/game-specs/untitled-adventure/VISION.md).
 
 ## Build and check
 
-`make check-cart CART=spieler` and `make check-cart CART=spieler-station`
-build standalone carts in `pico8/spieler/build/` without opening the game.
-Edit the [riverbank](examples/ride/riverbank.spiel),
-[kitchen](examples/ride/kitchen.spiel) or [station](examples/station.spiel).
-The [ride](../../pico8/spieler/ride.p8) and
-[station](../../pico8/spieler/station.p8) art templates supply the sprite
+`spiel build ride` and `spiel build station` write standalone carts under
+`build/`. See the [tutorial](../getting-started.md) to edit a copy.
+Edit the [riverbank](../../src/spiel/examples/ride/riverbank.spiel),
+[kitchen](../../src/spiel/examples/ride/kitchen.spiel) or [station](../../src/spiel/examples/station/station.spiel).
+The [ride](../../src/spiel/examples/ride/ride.p8) and
+[station](../../src/spiel/examples/station/station.p8) art templates supply the sprite
 sheet and a `backdrop()` drawing function. The compiler inserts the same
 engine and a different story table into each template at `-- insert spieler`.
 Generated carts are disposable.
 
-Refresh both the browser player and the downloadable cartridge after
-changing a demo. Changes to the shared engine need both commands.
-
-```sh
-make export-html export-png CART=spieler
-make export-html export-png CART=spieler-station
-```
-
-Run `python3 -B scripts/check-spieler.py -v` to check both programs and
-play scripted inputs through native PICO-8. The [checks](../../scripts/check-spieler.py)
+From an installed checkout, run `python -m unittest discover -s tests -v`
+to check both programs and play scripted inputs through native PICO-8. The [checks](../../tests/test_spieler.py)
 also exercise invalid source, the 180-tick boat interval, animation
 completion, leaving and reentering, and both announcement interruptions.
 
@@ -81,26 +73,26 @@ code lengths from the exported PNG headers.
 ## Monkey Lives
 
 A life starts the game from scratch and drives it through the player's
-controls. Run both demos with `make spieler-lives`. Add `CART=spieler`
-for The Ride alone or `CART=spieler-station` for The Station.
+controls. Run `spiel test` for all three examples, or select one with
+`spiel test --demo ride`, `spiel test --demo station` or `spiel test --demo lamp`.
 
 Each demo gets two kinds of playtester.
 
-- **A scripted player** follows a [test script](SPIEL.md#writing-a-life)
-  and checks the results at specific ticks. [The Ride](examples/ride.lives.spiel)
+- **A scripted player** follows a [test script](../../docs/language/SPIEL.md#writing-a-life)
+  and checks the results at specific ticks. [The Ride](../../src/spiel/examples/ride/ride.lives.spiel)
   checks the child's reply and what happens when you leave early.
-  [The Station](examples/station.lives.spiel) checks both interruptions.
+  [The Station](../../src/spiel/examples/station/station.lives.spiel) checks both interruptions.
 - **A monkey** tries random presses, holds, chords and releases for 360
   ticks. Its own random stream keeps the buttons independent of random
   draws in the game. The runner reports which rooms each life reached.
 
-The [runner](../../scripts/spieler_monkey.py) prints the directory where
+The [runner](../../src/spiel/lives.py) prints the directory where
 it saves each JSON recording. To run ten seeds and revisit one of them,
 choose a new output directory outside version control.
 
 ```sh
-python3 -B scripts/spieler_monkey.py --demo ride --seeds 10 --frames 600 --output .tmp/boats
-python3 -B scripts/spieler_monkey.py --replay .tmp/boats/ride-monkey-7.json
+spiel test --demo ride --seeds 10 --frames 600 --output .tmp/boats
+spiel test --replay .tmp/boats/ride-monkey-7.json
 ```
 
 The scripted lives run once at the first seed. Random lives use consecutive
@@ -108,7 +100,7 @@ seeds starting at `--first-seed` (default 1, maximum 32767). For another
 Spieler game, pass `--cart game.p8` and optionally `--lives game.lives.spiel`.
 Supply the same compiled cart with `--cart` on replay.
 
-The [test driver](../../pico8/common/spieler-lives.lua) runs in a temporary
+The [test driver](../../src/spiel/runtime/pico8/spieler-lives.lua) runs in a temporary
 copy of the cart. It calls the real update and draw functions each tick,
 checks the active room, controls, tasks and timers, and records the seed,
 button masks and observed state. The runner starts a fresh PICO-8 process
@@ -124,7 +116,7 @@ can discover a solution still need playtesting.
 ## Design
 
 An author should be able to write a second adventure without editing
-the interpreter. The [untitled ride adventure](../untitled-adventure/VISION.md)
+the interpreter. The [untitled ride adventure](https://github.com/inertia186/cartport/blob/4bbdeaa/game-specs/untitled-adventure/VISION.md)
 is the first game to try it with.
 
 Borrow the idea behind SCUMM. Give authors a small language for staging
@@ -138,8 +130,8 @@ happens when the player does something or an event occurs. A verb can
 belong to a particular object. The kitchen window can offer **Wave**
 without adding that word to every game's controls.
 
-See the [SPIEL language draft](SPIEL.md) for the rules and examples.
-This excerpt from [the kitchen](examples/ride/kitchen.spiel) shows how
+See the [SPIEL language draft](../../docs/language/SPIEL.md) for the rules and examples.
+This excerpt from [the kitchen](../../src/spiel/examples/ride/kitchen.spiel) shows how
 an author connects a player action to a later event.
 
 ```text
@@ -189,7 +181,7 @@ The game can still remember a kid who waved back.
 
 ## How a game ships
 
-Keep one interpreter source in `pico8/common/`. The sketches compile
+Keep one interpreter source in `src/spiel/runtime/pico8/`. The sketches compile
 the language examples directly so the examples stay playable. The
 compiler's `assemble(template, paths)` also accepts a game's own art
 template as text and a list of paths to its story files. It returns

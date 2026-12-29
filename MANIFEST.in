@@ -1,0 +1,3 @@
+include VISION.md ROADMAP.md CONTRIBUTING.md
+recursive-include docs *.md *.spiel
+recursive-include tests *.py

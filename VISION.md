@@ -1,5 +1,28 @@
 # SPIEL
 
+SPIEL is an open-source language and framework for creating games and interactive worlds.
+It gives authors an expressive vocabulary for describing what they imagine,
+while its development tools find efficient ways to bring those worlds to life
+on constrained machines.
+
+Beginning with PICO-8, SPIEL explores how much creative freedom can fit
+inside a fantasy console cartridge.
+
+## Principles
+
+Make creation approachable. Respect the author's choices. Let each game
+take only the capabilities it needs. Keep source readable, move work to
+the build where it helps, and make behavior observable and reproducible.
+Learn from playable games. Testing is a creative tool. Core authoring
+should work offline after installation. Respect each target's character.
+
+The [founding interview](docs/design/README.md) records all 384 decisions.
+[Backstage](docs/design/14-debugging-and-the-development-environment.md)
+is the intended development environment. Our first adventure follows a
+visitor who steps off a ride and helps the dragon see how it ends.
+
+## Scope
+
 SPIEL (Scripted PICO-8 Interactive Event Language) is a language and
 framework for building PICO-8 games. A game can use one line of SPIEL
 to pack a table or a whole set of scripts to run an adventure.
@@ -10,35 +33,35 @@ when the game needs to interpret scenes during play.
 
 ## Where to start
 
-- [SPIEL language](SPIEL.md) describes what authors can write in a
+- [SPIEL language](docs/language/SPIEL.md) describes what authors can write in a
   `.spiel` file, from a pack request to a conversation.
-- [Precompiler](PRECOMPILER.md) explains how the build prepares
+- [Precompiler](docs/compiler/PRECOMPILER.md) explains how the build prepares
   cartridge data and which parts of a cart each tool can change.
-- [Spieler](SPIELER.md) describes the optional runtime, including
+- [Spieler](docs/engines/SPIELER.md) describes the optional runtime, including
   how it remembers a room, interrupts dialogue and resumes a script.
-- [Monkey Lives](SPIELER.md#monkey-lives) tests Spieler stories with
+- [Monkey Lives](docs/engines/SPIELER.md#monkey-lives) tests Spieler stories with
   seeded button presses and playthroughs written in SPIEL. Each life
   gets a recording that can be replayed in native PICO-8.
 
 ## Examples
 
-**Feynjong** uses [one line](examples/feynjong.spiel) to pack 26 deals.
-The [game's own Lua](../../pico8/feynjong/feynjong.p8) handles tile
+**Feynjong** uses [one line](docs/compiler/feynjong.spiel) to pack 26 deals.
+The [game's own Lua](https://github.com/inertia186/cartport/blob/4bbdeaa/pico8/feynjong/feynjong.p8) handles tile
 selection, matching and undo. The cartridge contains no Spieler code.
 
-**Oscillarium** uses [two pack requests](../../pico8/oscillarium/oscillarium.spiel)
+**Oscillarium** uses [two pack requests](https://github.com/inertia186/cartport/blob/4bbdeaa/pico8/oscillarium/oscillarium.spiel)
 for its wave cards and exhibits. Authors pair waves by name. The build
 turns those names into the card numbers the game already uses.
 
-**The Ride** shares a window between the [riverbank](examples/ride/riverbank.spiel)
-and the [kitchen](examples/ride/kitchen.spiel). Open it upstairs and the
+**The Ride** shares a window between the [riverbank](src/spiel/examples/ride/riverbank.spiel)
+and the [kitchen](src/spiel/examples/ride/kitchen.spiel). Open it upstairs and the
 window stays open when you go back down.
 
-**The Station** uses the same engine for a [different story](examples/station.spiel).
+**The Station** uses the same engine for a [different story](src/spiel/examples/station/station.spiel).
 A train announcement can interrupt a conversation with the porter.
 When it ends, the player can pick up where they left off.
 
-[Try both demos](SPIELER.md#try-the-first-two-sketches) in Cartport's
+[Try both demos](docs/engines/SPIELER.md#try-the-first-two-sketches) in Cartport's
 **SPIEL** section or run them in native PICO-8.
 
 ## Procedural generation

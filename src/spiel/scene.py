@@ -1,17 +1,18 @@
 """Compile SPIEL scenes to data and assemble a native Spieler sketch."""
-import argparse
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import re
-from tempfile import TemporaryDirectory
 import textwrap
 
-ROOT = Path(__file__).resolve().parents[1]
-EXAMPLES = ROOT / "game-specs/spiel/examples"
-DEMOS = {"ride": ["ride/riverbank.spiel", "ride/kitchen.spiel"], "station": ["station.spiel"]}
-ENGINE = ROOT / "pico8/common/spieler.lua"
-ART = ROOT / "pico8/spieler"
+ROOT = Path(__file__).resolve().parent
+EXAMPLES = ROOT / "examples"
+DEMOS = {
+    "ride": ["ride/riverbank.spiel", "ride/kitchen.spiel"],
+    "station": ["station/station.spiel"],
+    "lamp": ["lamp/lamp.spiel"],
+}
+ENGINE = ROOT / "runtime/pico8/spieler.lua"
 TOKEN = re.compile(r'(?:[a-z][a-z0-9_]*|[0-9]+|"(?:[^"\\]|\\["\\])*")(?= |#|$)')
 
 
@@ -269,22 +270,5 @@ def assemble(template, paths):
 
 
 def cartridge(demo):
-    return assemble((ART / f"{demo}.p8").read_text(encoding="utf-8"),
+    return assemble((EXAMPLES / demo / f"{demo}.p8").read_text(encoding="utf-8"),
                     [EXAMPLES / name for name in DEMOS[demo]])
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("demo", choices=DEMOS)
-    args = parser.parse_args()
-    try:
-        data = cartridge(args.demo)
-        output = ART / "build" / f"{args.demo}.p8"
-        output.parent.mkdir(exist_ok=True)
-        with TemporaryDirectory(dir=output.parent) as tmp:
-            path = Path(tmp) / output.name
-            path.write_text(data, encoding="utf-8")
-            path.replace(output)
-        print(f"Built {output}")
-    except (OSError, ValueError) as error:
-        raise SystemExit(str(error)) from error

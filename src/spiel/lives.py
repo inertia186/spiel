@@ -1,5 +1,4 @@
 """Record and replay Spieler Monkey Lives in native PICO-8."""
-import argparse
 import hashlib
 import json
 import os
@@ -8,7 +7,7 @@ import random
 import subprocess
 import tempfile
 
-from spieler import DEMOS, ENGINE, EXAMPLES, cartridge, parse
+from .scene import DEMOS, ENGINE, EXAMPLES, cartridge, parse
 
 DRIVER = ENGINE.with_name("spieler-lives.lua")
 PICO8 = os.getenv("PICO8_BIN", "/Applications/PICO-8.app/Contents/MacOS/pico8")
@@ -123,8 +122,7 @@ def record_life(path, cart, demo, name, seed, inputs, checks):
     return record
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+def add_arguments(parser):
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--demo", choices=DEMOS)
     target.add_argument("--cart", type=Path, help="a compiled Spieler .p8")
@@ -134,7 +132,9 @@ def main():
     parser.add_argument("--frames", type=int, default=360, help="ticks per random life")
     parser.add_argument("--output", type=Path, help="new directory for recordings")
     parser.add_argument("--replay", type=Path, help="verify a saved life")
-    args = parser.parse_args()
+
+
+def run(args, parser):
     if args.replay:
         record = json.loads(args.replay.read_text())
         demo = record["demo"]
@@ -156,7 +156,7 @@ def main():
     demos = [args.demo] if args.demo or args.cart else DEMOS
     for demo in demos:
         cart = args.cart.read_bytes().decode() if args.cart else cartridge(demo)
-        suite = args.lives or (EXAMPLES / f"{demo}.lives.spiel" if demo else None)
+        suite = args.lives or (EXAMPLES / demo / f"{demo}.lives.spiel" if demo else None)
         routes = lives(suite) if suite else {}
 
         def run(name, seed, inputs, checks):
@@ -170,10 +170,3 @@ def main():
             run(name, args.first_seed, inputs, checks)
         for seed in seeds:
             run("monkey", seed, monkey(seed, args.frames), [])
-
-
-if __name__ == "__main__":
-    try:
-        main()
-    except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
-        raise SystemExit(str(exc))
