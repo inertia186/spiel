@@ -12,6 +12,7 @@ from spiel.lives import lives, monkey, record_life, replay
 PICO8 = os.getenv("PICO8_BIN", "/Applications/PICO-8.app/Contents/MacOS/pico8")
 HELPERS = """
 local key=-1
+function btn(i) return key==i end
 function btnp(i) return key==i end
 function tap(k)
  key=k
@@ -56,13 +57,13 @@ class SpielerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "life.json"
             ride = cartridge("ride")
-            record = record_life(path, ride, "ride", "stairs", 3, [2, 0, 16], [])
+            record = record_life(path, ride, "ride", "stairs", 3, [2] * 30 + [0, 16], [])
             with self.assertRaisesRegex(ValueError, "different Spieler cartridge"):
                 replay(cartridge("station"), record)
             with self.assertRaisesRegex(ValueError, "Invalid button tape"):
                 replay(ride, dict(record, inputs=[64]))
-            with self.assertRaisesRegex(ValueError, "tick 3 expected room=riverbank"):
-                replay(ride, dict(record, checks=[[3, "room", "riverbank", "test"]]))
+            with self.assertRaisesRegex(ValueError, "tick 32 expected room=riverbank"):
+                replay(ride, dict(record, checks=[[32, "room", "riverbank", "test"]]))
             record["states"][1]["room"] = "changed"
             with self.assertRaisesRegex(ValueError, "diverged on tick 2"):
                 replay(ride, record)
@@ -74,7 +75,10 @@ class SpielerTests(unittest.TestCase):
             self.assertEqual(lives(path)["test"][0], [18, 0, 0, 0])
             with self.assertRaisesRegex(ValueError, "unknown declaration"):
                 compile_story([path])
-            for step in ("tap jump", "tap x x", "wait 4097 ticks", "expect room kitchen"):
+            path.write_text("life walk\n  hold left 3 ticks\n  expect target window\n")
+            self.assertEqual(lives(path)["walk"][0], [1, 1, 1, 0])
+            for step in ("tap jump", "tap x x", "hold right 0 ticks", "hold right 4096 ticks",
+                         "hold x x 3 ticks", "wait 4097 ticks", "expect room kitchen"):
                 path.write_text(f"life test\n  {step}\n")
                 with self.assertRaisesRegex(ValueError, "input.spiel:2"):
                     lives(path)
@@ -83,8 +87,13 @@ class SpielerTests(unittest.TestCase):
         paths = [EXAMPLES / f for f in DEMOS["ride"]]
         for order in (paths, reversed(paths)):
             ride = compile_story(order)
+            bank = ride["rooms"]["riverbank"]
+            self.assertEqual(bank["walk"], [6, 44])
+            self.assertEqual(bank["actions"][1][3], 8)
             self.assertEqual(ride["entities"]["window"]["frames"]["open"], 17)
             kitchen = ride["rooms"]["kitchen"]
+            self.assertEqual(kitchen["walk"], [24, 55])
+            self.assertEqual(kitchen["uses"]["wrench:pie"][1], 13)
             period, pc = kitchen["timers"][0]
             self.assertEqual(period, 180)
             self.assertEqual(ride["code"][pc-1], ["show", "kid", "idle", 8, 80])
@@ -92,6 +101,24 @@ class SpielerTests(unittest.TestCase):
             cart = cartridge(demo)
             self.assertEqual(cart.count(ENGINE.read_text()), 1)
             self.assertEqual(cart, cartridge(demo))
+
+    def test_bad_walk(self):
+        bank, kitchen = [EXAMPLES / f for f in DEMOS["ride"]]
+        with tempfile.TemporaryDirectory() as tmp:
+            story = Path(tmp) / "broken.spiel"
+            for before, after, reason in (
+                ("6 to 44", "44 to 6", "increasing"),
+                ("6 to 44", "6 to 121", "0..120"),
+                ("6 to 44", "13 to 44", "outside walk interval"),
+                ("6 to 44", "6 to 44\n  walk from 4 to 30", "increasing"),
+                ("within 8", "within 0", "1..120"),
+                ("within 8", "within 121", "1..120"),
+                ("within 8", "within 8\n    stop\n  on climb stairs within 9", "duplicate handler"),
+            ):
+                with self.subTest(after=after):
+                    story.write_text(bank.read_text().replace(before, after))
+                    with self.assertRaisesRegex(ValueError, rf"broken.spiel:\d+: .*{reason}"):
+                        compile_story([story, kitchen])
 
     def test_bad_sources(self):
         bank, kitchen = [EXAMPLES / f for f in DEMOS["ride"]]
@@ -101,12 +128,15 @@ class SpielerTests(unittest.TestCase):
             for before, after, reason in (
                 ("show window open", "show window opne", "window.opne"),
                 ("on open window", "on wave window", "duplicate handler"),
+                ("with pie within 13", "with pie within 0", "1..120"),
+                ("with pie within 13", "with pie near 13", "expected within"),
+                ("with pie within 13", "with pie\n    stop\n  on use wrench with pie within 13", "duplicate handler"),
                 ("wait kid", "wait ghost", "missing placement"),
                 ("go riverbank", "go attic", "invalid transition"),
                 ("clear wave_pending", "go riverbank", "invalid transition"),
                 ("emit boat_passes", "emit typo", "unpaired events"),
                 ("at 48 24", "at 121 24", "0..120"),
-                ("on look window", "on look window\n    else", "unmatched else"),
+                ("on look window within 15", "on look window within 15\n    else", "unmatched else"),
                 ("    play player", "     play player", "bad indentation"),
                 ("all i can see", "ALL I CAN SEE", "lowercase dialogue"),
                 ("on look window", "on gaze_intently window", "verb exceeds"),
@@ -130,8 +160,46 @@ class SpielerTests(unittest.TestCase):
     def test_ride(self):
         self.native("ride", """
 assert(s.room=="riverbank" and s.frame.window=="idle","first view")
-tap(1) tap(4)
-assert(s.room=="kitchen" and s.target=="window","upstairs")
+key=0 ticks(10)
+assert(s.stage.player.x==6,"left edge")
+key=1 ticks(35)
+assert(s.stage.player.x==41 and s.target=="window","out of reach")
+tap(4)
+assert(s.room=="riverbank" and s.task.speaker=="player","look from dock")
+key=1 ticks(5)
+assert(s.stage.player.x==41,"pause while speaking")
+tap(4)
+tap(1)
+assert(s.stage.player.x==42 and s.target=="stairs","first step in reach")
+tap(3)
+assert(s.target=="window","choose distant action")
+tap(2)
+assert(s.target=="stairs","choose climb")
+key=1 ticks(8)
+assert(s.stage.player.x==44 and s.stage.player.y==100,"right edge")
+tap(4)
+assert(s.room=="kitchen" and s.target=="stairs" and #s.actions==1,"upstairs")
+key=0 ticks(4)
+assert(s.stage.player.x==24,"top of stairs")
+key=1 ticks(8)
+assert(s.target=="stairs" and #s.actions==1,"window out of reach")
+tap(1)
+assert(s.target=="window" and #s.actions==3,"leave stairs")
+key=1 ticks(17)
+assert(s.target=="window" and #s.actions==3,"pie out of reach")
+tap(1)
+assert(s.target=="pie" and s.actions[s.verb][1]=="examine","reach pie")
+key=1 ticks(10)
+assert(s.stage.player.x==55 and s.target=="pie","stop at counter")
+tap(3)
+assert(s.target=="window" and s.actions[s.verb][1]=="open","window still in reach")
+tap(2)
+assert(s.target=="pie","back to pie")
+tap(4)
+assert(s.task.pages[1][1]=="a perfect apple pie. bolted","examine pie")
+tap(4)
+key=0 ticks(7)
+assert(s.target=="window" and s.actions[s.verb][1]=="open","return to window")
 tap(3) tap(4)
 assert(s.task.pages[1][1]=="all i can see is me waving.","closed")
 tap(4)
@@ -158,14 +226,79 @@ assert(not s.stage.kid.anim,"only one reply")
 ticks(32)
 tap(4)
 assert(s.flags.wave_pending,"queued again")
-tap(1) tap(4)
+key=0 ticks(15)
+assert(s.target=="window" and #s.actions==3,"stairs out of reach")
+tap(0)
+assert(s.target=="stairs" and s.actions[s.verb][1]=="descend","reach stairs")
+tap(4)
 assert(s.room=="riverbank" and not s.flags.wave_pending and #s.timers==0,"cleanup")
+assert(s.stage.player.x==12 and s.target=="window","return to dock")
 tap(4)
 assert(s.task.pages[1][1]=="i can smell the pie from","shared window")
-tap(4) tap(1) tap(4)
+tap(4) key=1 ticks(30) tap(4)
 assert(s.timers[1].left==180 and s.flags.waved_back and s.frame.window=="open","new visit")
+assert(s.stage.player.x==24 and s.target=="stairs","arrive at landing again")
 _init()
 assert(not s.flags.waved_back and s.frame.window=="idle","new game")
+""")
+
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
+    def test_wrench_reach(self):
+        self.native("ride", """
+key=0 ticks(6) tap(4)
+assert(s.bag.wrench and not visible("wrench"),"take wrench")
+key=1 ticks(38) tap(4)
+key=1 ticks(26) tap(5)
+assert(s.stage.player.x==50 and s.target=="window","outside pie reach")
+for action in all(s.actions) do assert(action[3]!="pie","no remote use") end
+tap(1)
+assert(s.target=="pie" and s.item=="wrench","walk into reach with wrench")
+tap(5)
+assert(not s.item and s.target=="pie","put wrench away")
+tap(3) tap(5)
+assert(s.item=="wrench" and s.target=="window","keep chosen target over nearer pie")
+tap(5) tap(2)
+tap(4)
+assert(not s.bag.pie and visible("pie"),"examine alone leaves pie bolted")
+tap(4) tap(5) tap(4)
+assert(s.bag.pie and s.bag.wrench and not visible("pie"),"unbolt pie")
+tap(4)
+assert(s.target=="window" and #s.inventory==2,"counter is empty")
+_init()
+assert(visible("wrench") and not s.bag.pie and not s.bag.wrench,"reset puzzle")
+""")
+
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
+    def test_pie_on_sill(self):
+        self.native("ride", """
+key=0 ticks(6) tap(4)
+key=1 ticks(38) tap(4)
+key=1 ticks(31) tap(5) tap(4) tap(4)
+tap(4) tap(5) tap(5) tap(4)
+assert(s.frame.window=="with_pie" and not s.bag.pie,"place pie")
+tap(4)
+assert(s.frame.window=="with_pie","opening again keeps pie")
+key=0 ticks(31) tap(4)
+assert(s.room=="riverbank" and s.frame.window=="with_pie","visible from dock")
+key=1 ticks(32) tap(4)
+assert(not visible("pie") and not s.flags.pie_noticed,"empty counter on return")
+key=1 ticks(24) tap(3) tap(4)
+assert(s.flags.wave_pending,"wave over pie")
+ticks(s.timers[1].left+20)
+assert(s.stage.kid.anim and not s.flags.pie_noticed,"reply first")
+ticks(20)
+assert(s.flags.waved_back and s.task.speaker=="kid","passenger speaks")
+assert(s.stage.kid.x==48 and not s.stage.kid.hidden,"under window")
+local lines=s.task.pages[1]
+assert(lines[1].." "..lines[2]=="that's funny. that pie's been missing for twenty years.","mystery")
+tap(4) ticks(32)
+assert(s.stage.kid.hidden and not s.task,"passenger departs")
+key=0 ticks(24) tap(4)
+key=1 ticks(32) tap(4)
+ticks(232)
+assert(s.flags.pie_noticed and not s.task and s.stage.kid.hidden,"only one comment")
+_init()
+assert(not s.flags.pie_noticed and s.frame.window=="idle","reset mystery")
 """)
 
     @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")

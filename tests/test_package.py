@@ -12,10 +12,11 @@ from spiel.scene import EXAMPLES, DEMOS
 
 
 class PackageTests(unittest.TestCase):
-    def test_pre_extraction_cartridges(self):
+    def test_compiled_cartridges(self):
         expected = {
-            "ride": "7ec8954d6e3d998cc481fa954e31873aa469905560fa4df796094cb128bb4e35",
-            "station": "69934186b82a6a0ae5ecb14b43fc6710d32f4a0149d8a9fce47f2763a098cdb8",
+            "ride": "3c9381667566922020f8befe756ee45aff225ccb457071d4a5a67d7ae601c794",
+            "station": "e559d902a69aad3e647b6d7f43b0f207bb64728d12c22a9c4b37b82e2b7bf644",
+            "lamp": "5971746e6b77ddb7cfac3d534d6e0031b9c34b67f7a8d569f26b3f957241f262",
         }
         for name, digest in expected.items():
             self.assertEqual(hashlib.sha256(spiel.cartridge(name).encode()).hexdigest(), digest)

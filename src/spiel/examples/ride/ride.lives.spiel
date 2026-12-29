@@ -1,15 +1,40 @@
 life wave_back
+  hold right 29 ticks
+  expect target window
   tap right
+  expect target stairs
+  expect verb climb
+  tap left
+  expect target window
+  hold right 6 ticks
   expect target stairs
   tap z
   expect room kitchen
+  expect target stairs
+  expect verb descend
+  hold right 8 ticks
+  expect target stairs
+  tap right
+  expect target window
+  expect verb open
+  hold right 17 ticks
+  expect target window
+  tap right
+  expect target pie
+  expect verb examine
+  hold right 6 ticks
+  tap z
+  expect speaker player
+  tap z
+  hold left 7 ticks
+  expect target window
   tap z
   expect frame window open
   tap down
   expect verb wave
   tap z
   expect flag wave_pending true
-  wait 173 ticks
+  wait 123 ticks
   expect visible kid true
   expect flag waved_back false
   wait 40 ticks
@@ -21,9 +46,104 @@ life wave_back
   # Queue a second greeting and leave before the next boat.
   tap z
   expect flag wave_pending true
-  tap right
+  hold left 24 ticks
+  expect target stairs
+  expect verb descend
   tap z
   expect room riverbank
+  expect target window
   expect frame window open
   expect flag wave_pending false
   expect flag waved_back true
+
+life loose_pie
+  hold left 2 ticks
+  expect target window
+  tap left
+  expect target wrench
+  expect verb take
+  tap z
+  expect has wrench true
+  expect visible wrench false
+  hold right 35 ticks
+  tap z
+  expect room kitchen
+  expect has wrench true
+
+  # The wrong target leaves the tool in the inventory.
+  tap x
+  expect item wrench
+  expect target stairs
+  tap z
+  expect speaker player
+  expect has wrench true
+  expect has pie false
+  tap z
+  hold right 27 ticks
+  expect target pie
+  tap x
+  expect item wrench
+  expect target pie
+  expect verb use
+  tap left
+  expect target window
+  tap right
+  expect target pie
+  tap z
+  expect has pie true
+  expect visible pie false
+  expect has wrench true
+  expect speaker player
+  tap z
+
+  # Both items stay taken across visits.
+  hold left 27 ticks
+  tap z
+  expect room riverbank
+  expect visible wrench false
+  hold right 32 ticks
+  tap z
+  expect room kitchen
+  expect visible pie false
+  expect has pie true
+  tap x
+  expect item wrench
+  tap x
+  expect item pie
+
+  # A closed window leaves the pie in your pocket.
+  hold right 24 ticks
+  expect target window
+  tap z
+  expect speaker player
+  expect has pie true
+  expect frame window idle
+  tap z
+  expect verb open
+  tap z
+  expect frame window open
+  tap x
+  tap x
+  expect item pie
+  tap z
+  expect frame window with_pie
+  expect has pie false
+  expect has wrench true
+  expect visible pie false
+
+  # No wave required. The passenger speaks under the window.
+  wait 157 ticks
+  expect visible kid true
+  expect flag pie_noticed false
+  wait 1 ticks
+  expect flag pie_noticed true
+  expect speaker kid
+  expect flag waved_back false
+  tap z
+  wait 31 ticks
+  expect visible kid false
+  hold left 24 ticks
+  tap z
+  expect room riverbank
+  expect frame window with_pie
+  expect has pie false

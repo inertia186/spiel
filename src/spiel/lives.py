@@ -26,17 +26,19 @@ def lives(path):
         for line in life.children:
             line.require(not line.children, "unexpected block")
             match line.words:
-                case ["tap", *keys] if keys:
+                case ["tap", *keys] | ["hold", *keys, _, "ticks"] if keys:
                     line.require(len(set(keys)) == len(keys) and set(keys) <= set(BUTTONS),
                                  "expected distinct buttons")
-                    inputs.extend((sum(1 << BUTTONS.index(k) for k in keys), 0))
+                    ticks = 1 if line.words[0] == "tap" else line.number(line.words[-2], MAX_TICKS)
+                    inputs.extend([sum(1 << BUTTONS.index(k) for k in keys)] * ticks)
+                    inputs.append(0)
                 case ["wait", ticks, "ticks"]:
                     inputs.extend([0] * line.number(ticks, MAX_TICKS))
                 case ["expect", *fields, value] if len(fields) in (1, 2):
                     line.require(inputs, "expect needs an earlier input or wait")
                     checks.append([len(inputs), ".".join(fields), value, line.where])
                 case _:
-                    line.require(False, "expected tap, wait or expect")
+                    line.require(False, "expected tap, hold, wait or expect")
             line.require(len(inputs) <= MAX_TICKS, "life too long")
         life.require(checks, "life needs an expectation")
         routes[name] = inputs, checks

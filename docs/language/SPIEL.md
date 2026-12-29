@@ -1,4 +1,4 @@
-# SPIEL language draft 0.1
+# SPIEL language draft
 
 **Scripted PICO-8 Interactive Event Language**
 
@@ -33,16 +33,17 @@ fixed sprite slots in each demo's template.
 Here is the entire wave interaction from the player's side.
 
 ```text
-  on wave window
-    unless window is open
+  on wave window within 15
+    if window is idle
       say player "all i can see is me waving."
       stop
     play player wave
     set wave_pending
 ```
 
-The window's current frame answers the question *is it open?* The flag
-remembers that a passenger still owes us a wave.
+Only the `idle` frame is closed. The player can wave through both
+`open` and `with_pie`. The flag remembers that a passenger still owes
+us a wave.
 
 ## Reading a source file
 
@@ -72,7 +73,7 @@ together.
 | --- | --- |
 | Top level | `pack`, `start`, `flag`, `actor`, `object`, `item`, `room`, `fallback` |
 | Inside an actor, object or item | `frame`, `animation` |
-| Inside a room | `place`, `every`, `on` |
+| Inside a room | `place`, `walk`, `every`, `on` |
 | Inside a handler, branch or option | [Actions](#writing-actions), including nested branches and choices |
 | Inside `choose` | `option` only |
 
@@ -127,12 +128,13 @@ The art in the examples is specified by slot only.
 
 An entity declaration may have an indented block of named frames and
 animations. The two forms are `frame NAME N` and
-`animation NAME every N ticks frames SPRITE ...`. The window has two
+`animation NAME every N ticks frames SPRITE ...`. The window has three
 poses. The kid's wave lasts 20 ticks.
 
 ```text
 object window sprite 16
   frame open 17
+  frame with_pie 21
 
 actor kid sprite 4
   animation wave every 5 ticks frames 5 6 5 6
@@ -155,6 +157,61 @@ drawn or selected there, even after `show`. A carried or removed item
 stays absent from its original room on a return visit. Starting a new
 game resets all state.
 
+## Walking and reach
+
+This 0.2 experiment uses the dock and kitchen in The Ride.
+
+```text
+room riverbank
+  walk from 6 to 44
+  place player at 12 100
+  place stairs at 50 98
+
+  on climb stairs within 8
+    go kitchen
+```
+
+One optional `walk from LEFT to RIGHT` line enables horizontal movement.
+Both endpoints are inclusive, in 0–120, with LEFT less than RIGHT. Start
+the player inside this interval. Each tick of left or right moves the
+visible player one pixel along the current row while no handler is busy.
+An optional player animation named `walk` loops while moving. Place the
+stairs sprite at the foot of the stairs where the player can reach it.
+
+`on VERB TARGET within N` offers the action only when the visible player
+and target differ by at most N pixels on **each** axis (1–120). At x=41
+the stairs are out of reach. At x=42 the player can climb. A verb without
+a range, such as looking at the window, remains available from anywhere.
+The same verb and target can have only one handler. An out-of-range
+handler also suppresses the fallback for that verb on that target.
+
+Walking suggests the nearest available target by that same distance,
+with placement order breaking ties. Up/down cycles through the available
+target and verb pairs. Rooms without `walk` keep separate target and verb
+controls.
+
+In the [kitchen](../../src/spiel/examples/ride/kitchen.spiel), the window
+and pie are both within reach at the counter. Spieler suggests examining
+the nearer pie. Up/down still lets the player choose a window action.
+
+Item interactions can use the same reach limit. In The Ride the player
+must be within 13 pixels of the pie to examine it or use the wrench.
+
+```text
+  on use wrench with pie within 13
+    give pie
+    say player "the pie comes loose. the steam comes with it."
+```
+
+In a walking room, **X** keeps the current target if it is still available.
+While carrying a selected item, walking favors other targets over the player.
+The `give` instruction moves the pie into inventory. The wrench stays there
+too unless the handler explicitly removes it.
+
+Using the pie on the open window runs `remove pie` and `show window with_pie`.
+The window shares its frame across rooms, so the pie appears on the sill
+from either side and stays off the kitchen counter.
+
 ## Choosing what runs
 
 Each `on` begins a nonempty action block inside a room. Each `fallback`
@@ -165,8 +222,8 @@ trigger in its scope.
 | --- | --- |
 | `on enter` | The room has been set up, before input begins. |
 | `on leave` | A transition is about to discard this visit. |
-| `on VERB TARGET` | The player picks an action for a visible placement. |
-| `on use ITEM with TARGET` | The player applies a carried item to a visible placement. |
+| `on VERB TARGET [within N]` | The player picks an action for a visible placement in range. |
+| `on use ITEM with TARGET [within N]` | The player applies a carried item to a visible placement in range. |
 | `fallback VERB` | A requested action has no exact handler in this room. |
 | `on event EVENT` | The room's matching timer comes due. |
 
@@ -175,7 +232,8 @@ Verbs such as `wave` or `climb` come from the author. Reserve `event`,
 verbs in source order. A game can also offer a common verb like `look`
 on every target by declaring `fallback look`. Append these verbs in
 declaration order, skipping duplicates. With an item selected the player
-may try it on any visible target. Try the exact pair, then `fallback use`,
+may try it on any visible target unless the exact pair is out of range.
+An out-of-range pair suppresses `fallback use` too. Try the exact pair, then `fallback use`,
 then a neutral refusal. Only offer `use` with a carried item. Hidden
 targets cannot be selected.
 
@@ -258,7 +316,7 @@ compiler rejects test instructions so they cannot ship with a game.
 
 ```text
 life upstairs
-  tap right
+  hold right 30 ticks
   expect target stairs
   tap z
   expect room kitchen
@@ -273,6 +331,8 @@ Each `life NAME` starts a fresh game. Give it a unique name other than
 
 - `tap BUTTON ...` presses all listed buttons together for one tick
   and releases them for one tick. Use `left`, `right`, `up`, `down`, `z` or `x`.
+- `hold BUTTON ... N ticks` holds the buttons together for N ticks and
+  releases them for one tick. The release counts toward the life limit.
 - `wait N ticks` advances the game with all buttons released.
 - `expect FIELD VALUE` checks the last completed tick without advancing
   time. Try `room`, `target`, `verb`, `item`, `speaker`, `page`, `choice`

@@ -40,6 +40,14 @@ finding a hidden key and editing the ending.
 | [The Ride](src/spiel/examples/ride) | `spiel run ride` | A child waves back from a passing boat. |
 | [The Station](src/spiel/examples/station) | `spiel run station` | An interrupted conversation resumes at the same choice. |
 
+The [development checkout](CONTRIBUTING.md#local-checks) adds experimental
+[walking and reach](docs/language/SPIEL.md#walking-and-reach)
+to both rooms in The Ride. Walk right and press **Z** to climb. Upstairs,
+walk right to the window and pie, or left to the stairs. Use **Up/Down**
+to change actions and **Z** to act. Examine the pie for a clue, then
+try **X** to select a tool from your inventory. The released 0.1.0 package still uses
+target selection in both rooms.
+
 Run `spiel test --demo station` to record a scripted playthrough and a
 seeded random one. Monkey Lives replays each life in a fresh PICO-8
 process and checks every tick. Use `spiel test --help` for custom carts

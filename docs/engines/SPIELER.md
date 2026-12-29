@@ -28,15 +28,22 @@ spiel run ride
 spiel run station
 ```
 
-Use left and right to select a target, up and down to select a verb or
+In rooms without walking, use left and right to select a target, up and down to select a verb or
 reply, and **Z** to act or advance dialogue. **X** cycles through carried
 items and back to empty hands. When an item is selected, choose a target
 and press **Z** to use it.
 
-- **Ride.** Start on the riverbank. Select the stairs and climb them.
-  Wave through the closed window, then open it and wave again. Wait for
-  the next boat. Look out after the child replies, then go downstairs
-  and look at the window from the river.
+- **Ride (0.2 experiment).** In a source checkout, hold **Right** to walk
+  along the riverbank until **Climb** appears. Press **Z** to go upstairs.
+  Walk right from the landing until **Window** appears. Use **Up/Down**
+  to choose an action. Wave through the closed window, then open it and
+  wave again. After the child replies, walk farther right to examine
+  the pie. Walk left to the stairs and press **Z** to descend. Follow
+  the clue to find a tool, take it upstairs and press **X** at the pie
+  to select it. Press **Z** to use it. At the open window, press **X**
+  until the pie is selected, then **Z** to put it on the sill. Stay
+  upstairs for the next boat. The published 0.1.0 demo uses left/right
+  target selection in both rooms and has no action for the pie.
 - **Station.** Talk to the porter. Highlight the second question and
   wait for the announcement. Dismiss both lines and check the cursor.
   Pick up the claim ticket, press **X** and use it on the porter.
@@ -61,6 +68,7 @@ to check both programs and play scripted inputs through native PICO-8. The [chec
 also exercise invalid source, the 180-tick boat interval, animation
 completion, leaving and reentering, and both announcement interruptions.
 
+These measurements are for 0.1.0, before the walking experiment.
 The native token counts exclude test code. Compressed counts are the
 code lengths from the exported PNG headers.
 
@@ -80,7 +88,10 @@ Each demo gets two kinds of playtester.
 
 - **A scripted player** follows a [test script](../../docs/language/SPIEL.md#writing-a-life)
   and checks the results at specific ticks. [The Ride](../../src/spiel/examples/ride/ride.lives.spiel)
-  checks the child's reply and what happens when you leave early.
+  checks the reach boundaries in both rooms, the child's reply and what
+  happens when you leave early. Its second life, `loose_pie`, checks
+  tool use, a wrong target, inventory persistence across visits and
+  the passenger's reaction to the pie.
   [The Station](../../src/spiel/examples/station/station.lives.spiel) checks both interruptions.
 - **A monkey** tries random presses, holds, chords and releases for 360
   ticks. Its own random stream keeps the buttons independent of random
@@ -135,11 +146,19 @@ This excerpt from [the kitchen](../../src/spiel/examples/ride/kitchen.spiel) sho
 an author connects a player action to a later event.
 
 ```text
-  on open window
-    show window open
+  on open window within 15
+    if window is idle
+      show window open
 
-  on wave window
-    unless window is open
+  on use pie with window within 15
+    if window is idle
+      say player "i'll have to open it first."
+      stop
+    remove pie
+    show window with_pie
+
+  on wave window within 15
+    if window is idle
       say player "all i can see is me waving."
       stop
     play player wave
@@ -153,17 +172,25 @@ an author connects a player action to a later event.
       play kid wave
       wait kid
       set waved_back
+    if window is with_pie
+      unless pie_noticed
+        set pie_noticed
+        say kid "that's funny. that pie's been missing for twenty years."
     move kid to 112 80 over 32 ticks
     hide kid
 ```
 
 The precompiler resolves `window` to the artwork and records its position.
-It compiles `on wave window` into an event handler. Only the interpreter
+It compiles `on wave window within 15` into an action with a reach limit. Only the interpreter
 can tell whether the player has opened the window when they wave.
 
 Wave early and the next boat gets the greeting. Wave too late and
 another boat will come along. Leave the kitchen and the greeting expires.
 The game can still remember a kid who waved back.
+
+The pie stays on the sill across visits. The passenger notices it once,
+after returning any pending wave. If you leave before the boat arrives,
+the next pass you see upstairs still triggers the line.
 
 ## What Spieler does during play
 

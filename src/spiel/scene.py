@@ -206,6 +206,12 @@ def compile_story(paths):
         code.append(["stop"])
         return address
 
+    def interaction(line, placed, extra):
+        line.require(not extra or (len(extra) == 2 and extra[0] == "within"),
+                     "expected within DISTANCE")
+        reach = [line.number(extra[1], 120)] if extra else []
+        return [handler(line, placed), *reach]
+
     for name, room in rooms.items():
         places, timers, events, handlers = {}, {}, {}, {}
         data = {"places": [], "timers": [], "actions": [], "uses": {}}
@@ -219,6 +225,11 @@ def compile_story(paths):
                         placed_items.add(who)
                     places[who] = line
                     data["places"].append([who, *line.point(x, y), int(bool(extra))])
+                case ["walk", "from", left, "to", right]:
+                    bounds = line.point(left, right)
+                    line.require(not line.children and "walk" not in data and bounds[0] < bounds[1],
+                                 "expected one increasing walk interval")
+                    data["walk"] = bounds
                 case ["every", duration, "ticks", "emit", event]:
                     line.require(not line.children and event not in timers, "invalid timer")
                     timers[line.name(event)] = line.number(duration)
@@ -226,19 +237,27 @@ def compile_story(paths):
                     line.require(tuple(trigger) not in handlers, "duplicate handler")
                     handlers[tuple(trigger)] = line
                 case _:
-                    line.require(False, "expected placement, timer or handler")
+                    line.require(False, "expected placement, walk interval, timer or handler")
         room.require("player" in places, "missing player")
+        if "walk" in data:
+            left, right = data["walk"]
+            player = places["player"]
+            player.require(left <= player.number(player.words[3], 120, 0) <= right,
+                           "player outside walk interval")
         for trigger, line in handlers.items():
             match trigger:
                 case ("enter" | "leave" as kind,):
                     data[kind] = handler(line, places, kind)
                 case ("event", event):
                     events[event] = handler(line, places, "event")
-                case ("use", item, "with", target) if item in items and target in places:
-                    data["uses"][item + ":" + target] = handler(line, places)
-                case (verb, who) if who in places and verb not in ("use", "enter", "leave", "event"):
+                case ("use", item, "with", target, *extra) if item in items and target in places:
+                    key = item + ":" + target
+                    line.require(key not in data["uses"], "duplicate handler")
+                    data["uses"][key] = interaction(line, places, extra)
+                case (verb, who, *extra) if who in places and verb not in ("use", "enter", "leave", "event"):
                     line.require(len(verb) <= 11, "verb exceeds 11 characters")
-                    data["actions"].append([who, line.name(verb), handler(line, places)])
+                    line.require(all(a[:2] != [who, verb] for a in data["actions"]), "duplicate handler")
+                    data["actions"].append([who, line.name(verb), *interaction(line, places, extra)])
                 case _:
                     line.require(False, "unknown target or invalid trigger")
         room.require(timers.keys() == events.keys(), f"unpaired events {timers.keys() ^ events.keys()}")
