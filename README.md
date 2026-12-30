@@ -40,13 +40,44 @@ finding a hidden key and editing the ending.
 | [The Ride](src/spiel/examples/ride) | `spiel run ride` | A child waves back from a passing boat. |
 | [The Station](src/spiel/examples/station) | `spiel run station` | Talk to the porter while the station announcements play. |
 
-The [development checkout](CONTRIBUTING.md#local-checks) adds experimental
-[walking and reach](docs/language/SPIEL.md#walking-and-reach)
-to both rooms in The Ride. Walk right and press **Z** to climb. Upstairs,
+In the [development checkout](CONTRIBUTING.md#local-checks), The Ride
+starts aboard a moving boat. Use **Left/Right** to look at the window
+or talk to the kid, then **Z** to act. When the boat stops, select
+**Dock** and press **Z** to step ashore. Now the arrows
+[walk](docs/language/SPIEL.md#walking-and-reach). Walk right past the
+moored boat and press **Z** at the stairs to climb. Upstairs,
 walk right to the window and pie, or left to the stairs. Use **Up/Down**
 to change actions and **Z** to act. Examine the pie for a clue, then
-try **X** to select a tool from your inventory. The released 0.1.0 package still uses
-target selection in both rooms.
+try **X** to select a tool from your inventory. Go back downstairs and
+board again to see what changed from the water.
+
+Walk past the stairs to the bridge. Here the four arrows let you walk
+up to the performers or down to the rail. **Z** takes the suggested
+action. When **X Options** appears, **X** opens the menu. Use Left/Right
+for items, Up/Down for actions, **Z** to confirm and **X** to cancel.
+Someone up here has been waiting thirty years to see the end of the ride.
+See if you can get him aboard.
+The [walkthrough](docs/engines/SPIELER.md#two-rows) includes spoilers.
+The released 0.1.0 package starts on the bank and uses target selection
+in both rooms.
+
+In the development checkout, follow a single
+[Monkey Life](docs/testing/inspect.md) from the first boat to the ride
+photo. Choose a new recording directory each time.
+
+```sh
+spiel test --demo ride --life two_rows --trace --output .tmp/ride
+spiel inspect .tmp/ride/ride-two_rows-1.json --trace --watch flag.guest has.photo
+```
+
+The [source trace](docs/testing/inspect.md#why-did-the-dragon-stay-behind)
+shows each decision the script made on those ticks.
+Try `--life hollow_arch` for a second solution or `--life rail_wave` to
+wave from the bridge instead of the kitchen window. Run
+`spiel budget ride --native` to compare both build formats. Use
+`spiel build ride --compact` to [spend fewer Lua tokens](docs/compiler/PRECOMPILER.md#compact-stories)
+on a larger adventure. The default build keeps the story readable in the
+generated Lua.
 
 Run `spiel test --demo station` to record a scripted playthrough and a
 seeded random one. Monkey Lives replays each life in a fresh PICO-8
@@ -61,7 +92,7 @@ contain executable Lua.
 - [Monkey Lives](docs/engines/SPIELER.md#monkey-lives) for Spieler
 - [Three editable examples](src/spiel/examples) with art and tests
 
-[Cartport](https://github.com/inertia186/cartport) hosts the two original
+[Cartport](https://github.com/inertia186/cartport) hosts all three
 demos and uses SPIEL to pack Feynjong and Oscillarium. Those games supply
 their own packers and play without Spieler.
 

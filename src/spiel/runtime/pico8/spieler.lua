@@ -1,7 +1,7 @@
 -- spieler / story is compiled data
 -- the cart supplies backdrop() and its sprite sheet
 
-function enter_room(name)
+function enter_room(name,x,y)
  s.room=name
  s.scene=story.rooms[name]
  s.stage={}
@@ -12,11 +12,13 @@ function enter_room(name)
  s.left=false
  s.verb=1
  s.item=nil
+ s.picker=nil
  for p in all(s.scene.places) do
   s.stage[p[1]]={x=p[2],y=p[3],hidden=p[4]==1}
  end
+ if x then s.stage.player.x=x s.stage.player.y=y end
  for t in all(s.scene.timers) do
-  add(s.timers,{period=t[1],left=t[1],pc=t[2],background=t[3]})
+  add(s.timers,{period=max(0,t[1]),left=abs(t[1]),pc=t[2],background=t[3]})
  end
  s.task=s.scene.enter and {pc=s.scene.enter,entering=true}
 end
@@ -61,7 +63,7 @@ function execute(t)
     return
    end
    if t.dest then
-    enter_room(t.dest)
+    enter_room(t.dest[2],t.dest[3],t.dest[4])
    else
     s.task=s.saved
     s.saved=nil
@@ -70,10 +72,10 @@ function execute(t)
    t=s.task
   elseif op=="go" then
    if s.scene.leave then
-    t.dest=a
+    t.dest=ins
     t.pc=s.scene.leave
    else
-    enter_room(a)
+    enter_room(a,b,c)
     t=s.task
    end
   elseif op=="jump" then
@@ -132,10 +134,12 @@ function tick_world()
  end
  if t and t.entering then return end
  for timer in all(s.timers) do
-  timer.left-=1
-  if timer.left==0 then
-   timer.left=timer.period
-   if not timer.task and (not t or t.event!=timer) then timer.due=true end
+  if timer.left>0 then
+   timer.left-=1
+   if timer.left==0 then
+    timer.left=timer.period
+    if not timer.task and (not t or t.event!=timer) then timer.due=true end
+   end
   end
  end
 end
@@ -223,7 +227,7 @@ function menu_refresh(dx,dy,changing_item)
   if s.bag[name] then add(s.inventory,name) end
  end
  if not s.bag[s.item] then s.item=nil end
- -- Walking uses left/right, so cycle target and verb together.
+ -- Walking rooms combine target and verb in one list.
  if s.scene.walk then
   local nearest,best=1,128
   local previous=s.target and s.actions[s.verb][1]
@@ -267,28 +271,52 @@ function menu_refresh(dx,dy,changing_item)
  s.verb=cycle(s.verb,dy,#s.actions)
 end
 
+function can_pick()
+ return #s.inventory>0 or #s.actions>1
+end
+
 function input_action()
- local changing_item=btnp(5)
- if changing_item then
-  local i=1
-  if s.item then
-   while i<=#s.inventory and s.inventory[i]!=s.item do i+=1 end
-   i+=1
+ local bounds=s.scene.walk
+ local area=bounds and bounds[3]
+ if area and btnp(5) then
+  if s.picker then
+   s.picker=nil s.item=nil s.target=nil
+  elseif can_pick() then
+   s.picker=true
   end
-  s.item=s.inventory[i]
+  s.stride=0
+  return
+ end
+ local step=s.picker and axis(0,1) or btnp(5) and 1 or 0
+ if step!=0 then
+  local i=0
+  if s.item then
+   i=1
+   while i<=#s.inventory and s.inventory[i]!=s.item do i+=1 end
+  end
+  s.item=s.inventory[(i+step)%(#s.inventory+1)]
   s.verb=1
  end
- local bounds=s.scene.walk
  local dx=axis(0,1,bounds and btn)
- if bounds then
+ local dy=axis(2,3,area and not s.picker and btn)
+ if s.picker then
+  dx=0
+ elseif bounds then
   local p=s.stage.player
   if not visible("player") or p.x+dx<bounds[1] or p.x+dx>bounds[2] then dx=0 end
   p.x+=dx
   if dx!=0 then s.left=dx<0 end
+  if area then
+   if not visible("player") or p.y+dy<bounds[3] or p.y+dy>bounds[4] then dy=0 end
+   p.y+=dy
+   if dx==0 then dx=dy end
+   dy=0
+  end
   s.stride=dx!=0 and s.stride+1 or 0
  end
- menu_refresh(dx,axis(2,3),changing_item)
+ menu_refresh(dx,dy,step!=0)
  if s.target and btnp(4) then
+  s.picker=nil
   local pc=s.actions[s.verb][2]
   if bounds and s.item then s.target=nil end
   s.item=nil
@@ -379,7 +407,16 @@ function draw_controls()
   end
  elseif not t then
   panel(112)
-  if s.scene.walk then
+  local area=s.scene.walk and s.scene.walk[3]
+  if s.picker then
+   if #s.actions>1 then print("u/d",2,122,6) end
+   if #s.inventory>0 then print("< "..label(s.item or "hand").." >",24,122,10) end
+   if not s.target then print("no target",2,114,6) end
+   print("x back",102,122,12)
+  elseif area then
+   print("arrows walk",2,122,6)
+   if can_pick() then print("x options",90,122,12) end
+  elseif s.scene.walk then
    print("l/r walk",2,122,6)
    if #s.actions>1 then print(#s.inventory>0 and "u/d" or "u/d action",40,122,10) end
   end
@@ -391,9 +428,12 @@ function draw_controls()
    print((s.targets>1 and "< " or "")..label(s.target)..(s.targets>1 and " >" or ""),2,114,7)
    print(verb,112-#verb*4,114,10)
    print("z",120,114,11)
-   if not s.scene.walk and #s.actions>1 then print("up/down: action",2,122,6) end
+   if not s.scene.walk then
+    if #s.actions>1 then print("up/down: action",2,122,6)
+    elseif s.targets>1 then print("l/r target",2,122,6) end
+   end
   end
-  if #s.inventory>0 then
+  if not area and #s.inventory>0 then
    local item=s.item or s.inventory[1]
    spr(story.entities[item].frames.idle,64,120)
    print("x "..label(item),72,122,s.item and 10 or 12)
@@ -408,13 +448,14 @@ function _draw()
   local name=placement[1]
   if visible(name) then
    local p=s.stage[name]
-   local sprite=story.entities[name].frames[s.frame[name]]
+   local entity=story.entities[name]
+   local sprite=entity.frames[s.frame[name]]
    if name=="player" and s.stride>0 and not s.task then
     local walk=story.entities.player.animations.walk
     if walk then sprite=walk[2][flr((s.stride-1)/walk[1])%#walk[2]+1] end
    end
    if p.anim then sprite=p.anim[2][p.index] end
-   spr(sprite,p.x,p.y,1,1,name=="player" and s.left)
+   spr(sprite,p.x,p.y,entity.w or 1,entity.h or 1,name=="player" and s.left)
   end
  end
  draw_controls()

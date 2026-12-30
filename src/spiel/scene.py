@@ -8,7 +8,7 @@ import textwrap
 ROOT = Path(__file__).resolve().parent
 EXAMPLES = ROOT / "examples"
 DEMOS = {
-    "ride": ["ride/riverbank.spiel", "ride/kitchen.spiel"],
+    "ride": ["ride/riverbank.spiel", "ride/kitchen.spiel", "ride/bridge.spiel"],
     "station": ["station/station.spiel"],
     "lamp": ["lamp/lamp.spiel"],
 }
@@ -70,7 +70,7 @@ def parse(paths):
     return lines
 
 
-def entity(node, sprite):
+def entity(node, sprite, size):
     frames = {"idle": node.number(sprite, 255, 0)}
     animations = {}
     for line in node.children:
@@ -84,10 +84,24 @@ def entity(node, sprite):
                 animations[name] = [line.number(ticks), [line.number(v, 255, 0) for v in values]]
             case _:
                 line.require(False, "expected frame or animation")
-    return {"frames": frames, "animations": animations}
+    data = {"frames": frames, "animations": animations}
+    if size:
+        node.require(len(size) == 3 and size[0] == "size" and node.words[0] != "item",
+                     "expected size WIDTH HEIGHT on an actor or object")
+        w, h = (node.number(n, 16) for n in size[1:])
+        for index in [*frames.values(), *(i for _, seq in animations.values() for i in seq)]:
+            node.require(index % 16 + w <= 16 and index // 16 + h <= 16,
+                         f"sprite {index} extends past the sprite sheet")
+        data.update(w=w, h=h)
+    return data
 
 
-def compile_story(paths):
+def _inside(bounds, position):
+    x, y = position
+    return bounds[0] <= x <= bounds[1] and (len(bounds) == 2 or bounds[2] <= y <= bounds[3])
+
+
+def compile_story(paths, *, source_map=None):
     """Resolve declarations first. Handler addresses are one-based Lua indices."""
     rooms, kinds, entities, flags, fallbacks = {}, {}, {}, set(), {}
     start = None
@@ -99,11 +113,11 @@ def compile_story(paths):
             case ["flag", name]:
                 line.require(name not in flags and not line.children, "invalid or duplicate flag")
                 flags.add(line.name(name))
-            case ["actor" | "object" | "item" as kind, name, "sprite", sprite]:
+            case ["actor" | "object" | "item" as kind, name, "sprite", sprite, *size]:
                 line.require(name not in kinds, "duplicate entity")
                 line.require(len(name) <= 12, "entity label exceeds 12 characters")
                 kinds[line.name(name)] = kind
-                entities[name] = entity(line, sprite)
+                entities[name] = entity(line, sprite, size)
             case ["room", name]:
                 line.require(name not in rooms and line.children, "empty or duplicate room")
                 rooms[line.name(name)] = line
@@ -120,6 +134,7 @@ def compile_story(paths):
     start.require(first in rooms, f"unknown room {first}")
     start.require(kinds.get("player") == "actor", "expected actor player")
     code = []
+    arrivals = []
     items = [k for k in kinds if kinds[k] == "item"]
     placed_items = set()
     result = {"start": first, "entities": entities, "items": items, "rooms": {}, "code": code}
@@ -129,6 +144,10 @@ def compile_story(paths):
         previous = None
         for line in parent.children:
             op = line.words[0]
+            if source_map is not None and op != "else":
+                # Save authored instructions, omitting compiler jumps and implicit stops.
+                where = line.where.removeprefix(str(EXAMPLES) + "/")
+                source_map[str(len(code) + 1)] = f"{where}  {' '.join(line.words)}"
             line.require(context != "leave" or op in ("set", "clear", "if", "unless", "stop"),
                          "leave must be immediate")
             line.require(not line.children or op in ("if", "unless", "choose", "else"),
@@ -140,8 +159,10 @@ def compile_story(paths):
                              "background events cannot control the player")
             if op in ("say", "move", "show", "hide", "play", "wait"):
                 line.require(len(line.words) > 1 and line.words[1] in placed, "missing placement")
-                if op in ("say", "move"):
+                if op == "say":
                     line.require(kinds[line.words[1]] == "actor", "expected actor")
+                if op == "move":
+                    line.require(kinds[line.words[1]] != "item", "expected actor or object")
             match line.words:
                 case ["if" | "unless", *test]:
                     match test:
@@ -196,9 +217,13 @@ def compile_story(paths):
                     code.append(line.words)
                 case ["give" | "remove", item] if item in items:
                     code.append(line.words)
-                case ["go", room]:
+                case ["go", room, *extra]:
                     line.require(room in rooms and context == "action", "invalid transition")
-                    code.append(line.words)
+                    line.require(not extra or (len(extra) == 3 and extra[0] == "at"), "expected at X Y")
+                    position = line.point(*extra[1:]) if extra else []
+                    if position:
+                        arrivals.append((line, room, position))
+                    code.append([op, room, *position])
                 case ["hide" | "wait", _] | ["stop"]:
                     code.append(line.words)
                 case _:
@@ -235,9 +260,17 @@ def compile_story(paths):
                     line.require(not line.children and "walk" not in data and bounds[0] < bounds[1],
                                  "expected one increasing walk interval")
                     data["walk"] = bounds
-                case ["every", duration, "ticks", "emit", event]:
+                case ["walk", "from", left, top, "to", right, bottom]:
+                    x, y = line.point(left, top)
+                    x2, y2 = line.point(right, bottom)
+                    line.require(not line.children and "walk" not in data and x < x2 and y < y2,
+                                 "expected one increasing walk rectangle")
+                    data["walk"] = [x, x2, y, y2]
+                case ["every" | "after" as when, duration, "ticks", "emit", event]:
                     line.require(not line.children and event not in timers, "invalid timer")
-                    timers[line.name(event)] = line.number(duration)
+                    # A negative interval encodes a single firing without an extra cart field.
+                    ticks = line.number(duration)
+                    timers[line.name(event)] = ticks if when == "every" else -ticks
                 case ["on", *trigger] if trigger:
                     line.require(tuple(trigger) not in handlers, "duplicate handler")
                     handlers[tuple(trigger)] = line
@@ -245,12 +278,15 @@ def compile_story(paths):
                     line.require(False, "expected placement, walk interval, timer or handler")
         room.require("player" in places, "missing player")
         if "walk" in data:
-            left, right = data["walk"]
             player = places["player"]
-            player.require(left <= player.number(player.words[3], 120, 0) <= right,
+            player.require(_inside(data["walk"], player.point(*player.words[3:5])),
                            "player outside walk interval")
         for trigger, line in handlers.items():
             match trigger:
+                case ("enter", "background"):
+                    line.require(("enter",) not in handlers, "duplicate entry handler")
+                    # Equivalent to a background event after one interactive tick.
+                    data["timers"].append([-1, handler(line, places, "background"), 1])
                 case ("enter" | "leave" as kind,):
                     data[kind] = handler(line, places, kind)
                 case ("event", event, *mode):
@@ -270,9 +306,12 @@ def compile_story(paths):
                 case _:
                     line.require(False, "unknown target or invalid trigger")
         room.require(timers.keys() == events.keys(), f"unpaired events {timers.keys() ^ events.keys()}")
-        data["timers"] = [[ticks, *events[event]] for event, ticks in timers.items()]
+        data["timers"].extend([ticks, *events[event]] for event, ticks in timers.items())
     shared = set.intersection(*({p[0] for p in r["places"]} for r in result["rooms"].values()))
     result["fallbacks"] = {verb: handler(line, shared) for verb, line in fallbacks.items()}
+    for line, destination, position in arrivals:
+        bounds = result["rooms"][destination].get("walk")
+        line.require(not bounds or _inside(bounds, position), "arrival outside walk interval")
     result["verbs"] = [v for v in fallbacks if v != "use"]
     return result
 
@@ -287,16 +326,54 @@ def lua(value):
     return json.dumps(value)
 
 
-def assemble(template, paths):
+def _fields(value):
+    """Flatten a story in order. PICO-8 split converts untagged integers."""
+    if isinstance(value, dict):
+        yield f"m{len(value)}"
+        for key, item in value.items():
+            yield "s" + key
+            yield from _fields(item)
+    elif isinstance(value, list):
+        yield f"a{len(value)}"
+        for item in value:
+            yield from _fields(item)
+    elif isinstance(value, str):
+        yield "s" + value
+    elif type(value) is int:
+        yield str(value)
+    else:
+        raise TypeError(f"Unsupported story value {value!r}")
+
+
+def _compact_story(story):
+    fields = list(_fields(story))
+    # Dialogue is printable ASCII. A newline is always available as a fallback.
+    sep = next(c for c in "|~^\n" if not any(c in f for f in fields))
+    payload = sep.join(fields)
+    if len(payload) > 32767:
+        raise ValueError("Compact story exceeds 32767 characters. Try a regular build")
+    reader = ENGINE.with_name("spieler-data.lua").read_text(encoding="utf-8")
+    return reader.replace("-- story data", f"local data=split({lua(payload)},{lua(sep)})")
+
+
+def assemble(template, paths, *, compact=False, source_map=None):
     """Combine an art cart, explicit story inputs and the shared engine."""
-    story = compile_story(paths)
+    story = compile_story(paths, source_map=source_map)
     header, art = template.split("-- insert spieler\n")
-    scene = "story=" + lua(story) + "\n" + ENGINE.read_text(encoding="utf-8") + "\n"
-    if len(scene) + len(art.partition("\n__gfx__")[0]) > 65535:
+    data = _compact_story(story) if compact else "story=" + lua(story) + "\n"
+    scene = data + ENGINE.read_text(encoding="utf-8") + "\n"
+    if len(header.partition("__lua__\n")[2]) + len(scene) + len(art.partition("\n__gfx__")[0]) > 65535:
         raise ValueError("Spieler sketch exceeds Lua source budget")
     return header + scene + art
 
 
-def cartridge(demo):
-    return assemble((EXAMPLES / demo / f"{demo}.p8").read_text(encoding="utf-8"),
-                    [EXAMPLES / name for name in DEMOS[demo]])
+def from_sources(paths, template=None, *, compact=False, source_map=None):
+    template = template or paths[0].with_suffix(".p8")
+    if template.suffix != ".p8" or any(p.suffix != ".spiel" for p in paths):
+        raise ValueError("Expected a demo name or .spiel files and a .p8 template")
+    return assemble(template.read_text(encoding="utf-8"), paths, compact=compact, source_map=source_map)
+
+
+def cartridge(demo, *, compact=False, source_map=None):
+    return from_sources([EXAMPLES / name for name in DEMOS[demo]], EXAMPLES / demo / f"{demo}.p8",
+                        compact=compact, source_map=source_map)

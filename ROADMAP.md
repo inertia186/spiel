@@ -13,7 +13,13 @@ milestone. **Experimental** features can change as we gather evidence.
 | 0.5 | Extend Monkey Lives and introduce Backstage inspection tools |
 | 1.0 | A stable set of capabilities an independent author can use to ship a game |
 
-Only 0.1.0 is in scope for the first release. Later milestones are provisional.
+The 0.2 experiment now includes a playable boat trip, a bridge performance
+and a way to get the dragon aboard. The long playthrough also motivated an
+early [recording inspector](docs/testing/inspect.md) from the Backstage
+plans. It can show source lines, branch outcomes and captured frames.
+Both are experimental in the development checkout. Later milestones
+are provisional.
+
 The draft language and Python interfaces may change during 0.x. Additional
 platforms, simulation, multiplayer, a graphical Backstage and optional AI
 assistance are [envisioned](docs/design/README.md).

@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 import spiel
+from spiel.budget import compressed_size
 from spiel.lives import lives
 from spiel.scene import EXAMPLES, DEMOS
 
@@ -14,9 +15,9 @@ from spiel.scene import EXAMPLES, DEMOS
 class PackageTests(unittest.TestCase):
     def test_compiled_cartridges(self):
         expected = {
-            "ride": "1781edf5976a8c76815e40304fd1ea93b688cc2b0b1eaa239c9b7c185a35b235",
-            "station": "9b700196ce52bdac0c21aeaba98376967814d3b05b884d1df5ce44c2457bb055",
-            "lamp": "badb15fbaa7fd4540fec6e1530576f57081bc801ae09086761e4776bd980f474",
+            "ride": "04caa91cc1f7ce9a23b0ed212ea3b80d5329d9f23ab6057e59d5540bad054c12",
+            "station": "1e50e42d0efe40df34a65237d51e464cdc079433266c1eac1bffee8a4f6b2cc6",
+            "lamp": "6d75a8d366e7fd1aadb7dc23fb49c67477d3c19b783aeee7ab35c88ded2ea060",
         }
         for name, digest in expected.items():
             self.assertEqual(hashlib.sha256(spiel.cartridge(name).encode()).hexdigest(), digest)
@@ -34,6 +35,25 @@ class PackageTests(unittest.TestCase):
                 else:
                     self.assertEqual(result.returncode, 0, result.stderr)
 
+                return result.stdout
+
+            cli("example", "ride", "river")
+            cli("build", "river/riverbank.spiel", "river/kitchen.spiel", "river/bridge.spiel",
+                "--template", "river/ride.p8", "-o", "build/ride.p8")
+            self.assertEqual((Path(tmp) / "build/ride.p8").read_text(), spiel.cartridge("ride"))
+            cli("build", "river/riverbank.spiel", "river/kitchen.spiel", "river/bridge.spiel",
+                "--template", "river/ride.p8", "--compact", "-o", "build/compact.p8")
+            compact = spiel.cartridge("ride", compact=True)
+            self.assertEqual((Path(tmp) / "build/compact.p8").read_text(), compact)
+            self.assertNotEqual(compact, spiel.cartridge("ride"))
+            report = cli("budget", "ride")
+            custom = cli("budget", "river/riverbank.spiel", "river/kitchen.spiel", "river/bridge.spiel",
+                         "--template", "river/ride.p8")
+            self.assertEqual(report, custom)
+            for cart in (compact, spiel.cartridge("ride")):
+                size = len(cart.split("__lua__\n")[1].split("\n__gfx__")[0])
+                self.assertIn(f"{size} / 65535", report)
+            self.assertNotIn("local data=split(", spiel.cartridge("lamp"))
             cli("example", "lamp", "workshop")
             cli("check", "workshop/lamp.spiel")
             output = Path(tmp) / "build/lamp.p8"
@@ -44,6 +64,28 @@ class PackageTests(unittest.TestCase):
             (Path(tmp) / "workshop/lamp.spiel").write_text("start nowhere\n")
             cli("build", "workshop/lamp.spiel", error="unknown room")
             self.assertEqual(output.read_text(), spiel.cartridge("lamp"))
+
+    def test_budget_export(self):
+        data = bytearray(32768)
+        data[0x4300:0x4308] = b"\0pxa\x40\x7f\x08\x11"
+        script = "var _cartdat = [\n" + ",".join(map(str, data)) + ",\n];"
+        self.assertEqual(compressed_size(script), 0x811)
+        for invalid in ("", "var _cartdat=[1,2,3];", script.replace("112,120,97", "1,2,3")):
+            with self.assertRaisesRegex(ValueError, "PICO-8"):
+                compressed_size(invalid)
+
+    def test_budget_guards(self):
+        template = (EXAMPLES / "lamp/lamp.p8").read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            story = Path(tmp) / "story.spiel"
+            story.write_text("start a\nactor player sprite 1\nroom a\n  place player at 0 0\n"
+                             "  on enter\n" + '    say player "01234567890123456789012345678"\n' * 800)
+            with self.assertRaisesRegex(ValueError, "Compact story exceeds"):
+                spiel.assemble(template, [story], compact=True)
+            long = template.replace("-- insert spieler", "--" + "a" * 56000 + "\n-- insert spieler")
+            for compact in (False, True):
+                with self.assertRaisesRegex(ValueError, "Lua source budget"):
+                    spiel.assemble(long, [EXAMPLES / "lamp/lamp.spiel"], compact=compact)
 
     def test_packer(self):
         with tempfile.TemporaryDirectory() as tmp:

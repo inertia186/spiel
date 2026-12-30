@@ -1,4 +1,30 @@
 life wave_back
+  # The dock appears while we are still talking to the passenger.
+  tap right
+  expect room bend
+  expect target kid
+  tap z
+  expect speaker kid
+  wait 25 ticks
+  expect visible dragon false
+  wait 1 ticks
+  expect ambient_speaker knight
+  expect speaker kid
+  wait 21 ticks
+  expect visible dragon true
+  wait 54 ticks
+  expect visible dock false
+  wait 1 ticks
+  expect visible dock true
+  expect ambient_speaker guide
+  expect speaker kid
+  tap z
+  expect target kid
+  tap left
+  expect verb step_off
+  tap z
+  expect room riverbank
+  expect flag met_kid true
   hold right 29 ticks
   expect target window
   tap right
@@ -51,12 +77,26 @@ life wave_back
   expect verb descend
   tap z
   expect room riverbank
-  expect target window
+  expect target stairs
   expect frame window open
   expect flag wave_pending false
   expect flag waved_back true
 
+  # See our handiwork from the very same seat.
+  hold left 25 ticks
+  expect target boat
+  tap z
+  expect room bend
+  expect frame window open
+  expect visible dock false
+  tap right
+  tap z
+  expect speaker kid
+
 life loose_pie
+  wait 106 ticks
+  tap right
+  tap z
   hold left 2 ticks
   expect target window
   tap left
@@ -101,7 +141,7 @@ life loose_pie
   tap z
   expect room riverbank
   expect visible wrench false
-  hold right 32 ticks
+  expect target stairs
   tap z
   expect room kitchen
   expect visible pie false
@@ -150,7 +190,26 @@ life loose_pie
   expect frame window with_pie
   expect has pie false
 
+  hold left 25 ticks
+  expect verb board
+  tap z
+  expect room bend
+  expect frame window with_pie
+  expect visible dock false
+  tap z
+  expect speaker player
+  tap z
+  wait 105 ticks
+  expect ambient_speaker guide
+  tap right
+  tap z
+  expect room riverbank
+  expect visible wrench false
+
 life passing_boat
+  wait 106 ticks
+  tap right
+  tap z
   hold right 30 ticks
   tap z
   hold right 24 ticks
@@ -174,3 +233,261 @@ life passing_boat
   tap z
   expect room riverbank
   expect flag wave_pending false
+
+life two_rows
+  wait 106 ticks
+  tap right
+  tap z
+  hold right 82 ticks
+  expect target bridge
+  tap z
+  expect room bridge
+  hold right 64 ticks
+  expect target dragon
+  tap z
+  expect speaker dragon
+  tap z
+  expect speaker player
+  tap z
+  expect speaker dragon
+  tap z
+  expect choice 1
+  tap z
+  expect flag invited true
+  tap z
+
+  # Ask about the knight's knees, then arrange a stand-in.
+  hold left 42 ticks
+  expect target knight
+  tap z
+  tap down
+  tap z
+  expect flag covered false
+  tap z
+  tap z
+  tap z
+  expect speaker knight
+  tap z
+  expect flag covered true
+  tap z
+  hold left 22 ticks
+  expect verb return
+  tap z
+  expect room riverbank
+  expect target bridge
+
+  # Reserve two rows with a wave.
+  hold left 44 ticks
+  expect verb climb
+  tap z
+  hold right 24 ticks
+  tap z
+  tap down
+  tap z
+  expect flag wave_pending true
+  wait 190 ticks
+  expect flag waved_back true
+  expect ambient_speaker kid
+  hold left 24 ticks
+  tap z
+  expect target stairs
+  hold left 25 ticks
+  tap z
+  expect flag guest true
+  expect room bend
+  expect visible dragon true
+  wait 105 ticks
+  expect visible dock false
+  expect visible arch true
+  expect ambient_speaker knight
+  tap right
+  expect verb sail_on
+  tap z
+  expect speaker dragon
+  tap z
+  expect room souvenir
+  expect flag guest false
+  tap z
+  expect verb keep
+  tap z
+  expect has photo true
+  expect room riverbank
+
+  # Keep exploring after the ride and show the dragon the picture.
+  hold right 82 ticks
+  tap z
+  hold right 64 ticks
+  tap x
+  expect picker true
+  tap right
+  expect item photo
+  expect target dragon
+  tap z
+  expect speaker dragon
+  expect has photo true
+
+life hollow_arch
+  wait 106 ticks
+  tap right
+  tap z
+  hold left 6 ticks
+  tap z
+  expect has wrench true
+  hold right 88 ticks
+  tap z
+  expect room bridge
+
+  # Try the wrong side of the same bridge, then invite the dragon.
+  tap x
+  tap right
+  expect item wrench
+  expect target bridge
+  tap z
+  expect speaker player
+  tap z
+  expect speaker dragon
+  tap z
+  expect frame bridge idle
+  hold right 64 ticks
+  tap z
+  tap z
+  tap z
+  tap z
+  tap z
+  tap z
+  expect flag invited true
+  expect flag covered false
+  hold left 64 ticks
+  tap z
+  expect room riverbank
+  tap down
+  expect verb look
+  tap z
+  expect speaker player
+  tap z
+
+  # Tune the arch instead of asking the knight to cover.
+  tap x
+  expect target bridge
+  tap z
+  expect frame bridge idle
+  tap z
+  expect speaker echo
+  expect frame bridge tuned
+  expect flag covered true
+  expect has wrench true
+  tap z
+  tap z
+
+  hold left 44 ticks
+  tap z
+  hold right 24 ticks
+  tap z
+  tap down
+  tap z
+  wait 190 ticks
+  expect flag waved_back true
+  hold left 24 ticks
+  tap z
+  hold left 25 ticks
+  tap z
+  expect flag guest true
+  wait 105 ticks
+  expect ambient_speaker echo
+  expect visible arch true
+  tap right
+  tap z
+  tap z
+  expect room souvenir
+  tap z
+  tap z
+  expect room riverbank
+  expect has photo true
+  expect has wrench true
+  expect frame bridge tuned
+
+life rail_wave
+  # Get a wrench so we can open the options menu during a performance.
+  wait 106 ticks
+  tap right
+  tap z
+  hold left 6 ticks
+  tap z
+  hold right 88 ticks
+  tap z
+  hold right 64 ticks
+  tap z
+  tap z
+  tap z
+  tap z
+  tap z
+  tap z
+  expect flag invited true
+  hold left 42 ticks
+  tap z
+  tap z
+  tap z
+  tap z
+  expect flag covered true
+
+  # Head diagonally to the front rail and watch for the next boat.
+  hold right down 12 ticks
+  expect at player 46 70
+  hold right 8 ticks
+  expect at player 54 70
+  tap up
+  wait 56 ticks
+  expect visible kid false
+  wait 1 ticks
+  expect visible kid true
+  expect at kid 37 89
+  expect at player 54 69
+  expect absent target
+  expect absent verb
+  tap down
+  expect at player 54 70
+  expect target kid
+  expect verb wave
+  tap x
+  tap right
+  expect picker true
+  expect item wrench
+  expect absent ambient_speaker
+  wait 26 ticks
+  expect at player 54 70
+  expect at kid 54 89
+  expect ambient_speaker knight
+  expect item wrench
+  expect picker true
+  tap x
+  expect picker false
+  expect absent item
+  expect verb wave
+  tap z
+  expect flag waved_back true
+  expect ambient_speaker knight
+
+  # No visit to the kitchen is needed.
+  hold up 12 ticks
+  expect absent target
+  expect ambient_speaker knight
+  hold left 42 ticks
+  expect verb return
+  tap z
+  expect room riverbank
+  expect absent ambient_speaker
+  expect at player 94 100
+  hold left 69 ticks
+  tap z
+  expect flag guest true
+  wait 105 ticks
+  expect visible arch true
+  tap right
+  tap z
+  tap z
+  expect room souvenir
+  tap z
+  tap z
+  expect has photo true
+  expect has wrench true
+  expect frame window idle

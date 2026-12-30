@@ -24,11 +24,12 @@ fixed sprite slots in each demo's template.
   existing Lua code runs the game.
 - [Oscillarium](https://github.com/inertia186/cartport/blob/4bbdeaa/pico8/oscillarium/oscillarium.spiel) packs two tables.
   Its exhibits refer to waves by name.
-- [Riverbank](../../src/spiel/examples/ride/riverbank.spiel) and [kitchen](../../src/spiel/examples/ride/kitchen.spiel)
-  form one game. A player can open a window upstairs, wave at a passing
+- [Riverbank](../../src/spiel/examples/ride/riverbank.spiel),
+  [kitchen](../../src/spiel/examples/ride/kitchen.spiel) and
+  [bridge](../../src/spiel/examples/ride/bridge.spiel) form one game. A player can open a window upstairs, wave at a passing
   child and see the open window from the river.
 - [Station](../../src/spiel/examples/station/station.spiel) is a separate game. An announcement
-  can interrupt a conversation or a luggage exchange.
+  runs alongside a conversation or a luggage exchange.
 
 Here is the entire wave interaction from the player's side.
 
@@ -50,7 +51,7 @@ us a wave.
 The build supplies the cart root and an explicit list of UTF-8 `.spiel`
 files. Read them together as one program. A file can refer to a name
 declared later or in another file. There is no implicit directory scan.
-Compile the examples above separately, keeping the two ride files
+Compile the examples above separately, keeping the three ride files
 together.
 
 - Write one statement per line. Indent each block by two spaces. A
@@ -73,7 +74,7 @@ together.
 | --- | --- |
 | Top level | `pack`, `start`, `flag`, `actor`, `object`, `item`, `room`, `fallback` |
 | Inside an actor, object or item | `frame`, `animation` |
-| Inside a room | `place`, `walk`, `every`, `on` |
+| Inside a room | `place`, `walk`, `every`, `after`, `on` |
 | Inside a handler, branch or option | [Actions](#writing-actions), including nested branches and choices |
 | Inside `choose` | `option` only |
 
@@ -105,23 +106,30 @@ produce identical bytes.
 ```text
 start ROOM
 flag FLAG
-actor NAME sprite N
-object NAME sprite N
+actor NAME sprite N [size WIDTH HEIGHT]
+object NAME sprite N [size WIDTH HEIGHT]
 item NAME sprite N
 room ROOM
   place NAME at X Y [hidden]
+  walk from LEFT [TOP] to RIGHT [BOTTOM]
   every N ticks emit EVENT
+  after N ticks emit EVENT
 ```
 
 A story has one starting room. Declare each room, flag and entity once
-across the program. Actors speak and move, objects are fixtures, and
-items can go into inventory. The player is an ordinary declared actor
+across the program. Actors speak and move, objects can move, and items
+can go into inventory. The player is an ordinary declared actor
 named `player`. Each room places the player once. Place each other
 entity at most once per room. Placements, timers and handlers are
 independent lists and can appear in any order.
 
-For the first sketch, a sprite is an existing 8 by 8 tile, numbered
-0–255. Coordinates locate its top left in pixels from the top left of
+A sprite starts at an 8 by 8 tile, numbered 0–255. Actors and objects
+can span multiple tiles. For example, `actor dragon sprite 32 size 4 3`
+draws a 32 by 24 pixel actor. Use the same tile dimensions for every
+frame and animation of the actor. Each rectangle must fit on the 16 by
+16 sprite sheet. Inventory items occupy one tile.
+
+Coordinates locate the sprite's top left in pixels from the top left of
 the screen, with both axes in 0–120. Draw in placement order. A visible
 placement with actions is selectable by name, even when sprites overlap.
 The art in the examples is specified by slot only.
@@ -163,7 +171,7 @@ This 0.2 experiment uses the dock and kitchen in The Ride.
 
 ```text
 room riverbank
-  walk from 6 to 44
+  walk from 6 to 94
   place player at 12 100
   place stairs at 50 98
 
@@ -171,7 +179,12 @@ room riverbank
     go kitchen
 ```
 
-One optional `walk from LEFT to RIGHT` line enables horizontal movement.
+Each room chooses its own controls. Omit `walk` for target selection,
+supply just the left and right bounds for horizontal movement or include
+both vertical bounds for four directions. Use one `walk` declaration
+per room.
+
+`walk from LEFT to RIGHT` enables horizontal movement.
 Both endpoints are inclusive, in 0–120, with LEFT less than RIGHT. Start
 the player inside this interval. Each tick of left or right moves the
 visible player one pixel along the current row while the controls are free.
@@ -179,8 +192,16 @@ Background events leave them free.
 An optional player animation named `walk` loops while moving. Place the
 stairs sprite at the foot of the stairs where the player can reach it.
 
+`walk from LEFT TOP to RIGHT BOTTOM` defines an inclusive rectangle
+of player positions. Use increasing endpoints on each axis. The bridge
+uses `walk from 12 55 to 76 70`. Each held direction moves one pixel
+per tick on its axis. A diagonal press can move one pixel along both
+axes. At an edge the player can still move along the other axis. Use
+`go bridge at 54 70` to arrive at the front rail.
+
 `on VERB TARGET within N` offers the action only when the visible player
-and target differ by at most N pixels on **each** axis (1–120). At x=41
+and target's top-left positions differ by at most N pixels on **each**
+axis (1–120). At x=41
 the stairs are out of reach. At x=42 the player can climb. A verb without
 a range, such as looking at the window, remains available from anywhere.
 The same verb and target can have only one handler. An out-of-range
@@ -188,9 +209,16 @@ handler also suppresses the fallback for that verb on that target.
 
 Walking suggests the nearest available target by that same distance,
 with placement order breaking ties. Keep the selected verb while the same
-target stays nearest and the verb remains in range. Up/down cycles through the available
-target and verb pairs. Rooms without `walk` keep separate target and verb
-controls.
+target stays nearest and the verb remains in range. In a horizontal
+room, Up/Down cycles through available target and verb pairs. Rooms
+without `walk` keep separate target and verb controls.
+
+In a rectangle, **Z** performs the suggested action. **X** opens options
+when the player carries an item or has multiple actions. Up/Down cycles
+through actions. Left/Right cycles through carried items and `hand`
+(empty hands). Press **Z** to act or **X** to cancel. The player holds
+still in the menu. Background speakers and boats continue. The available
+actions change as moving targets enter or leave reach.
 
 In the [kitchen](../../src/spiel/examples/ride/kitchen.spiel), the window
 and pie are both within reach at the counter. Spieler suggests examining
@@ -223,6 +251,7 @@ trigger in its scope.
 | Form | Trigger |
 | --- | --- |
 | `on enter` | The room has been set up, before input begins. |
+| `on enter background` | Start once per visit, after the first tick of player input. |
 | `on leave` | A transition is about to discard this visit. |
 | `on VERB TARGET [within N]` | The player picks an action for a visible placement in range. |
 | `on use ITEM with TARGET [within N]` | The player applies a carried item to a visible placement in range. |
@@ -254,12 +283,12 @@ actions and tests refer to game state and can use unplaced items.
 | `hide NAME` | Hide the placement and cancel its animation. Keep its frame. |
 | `play NAME ANIMATION` | Start or replace an animation and continue immediately. |
 | `wait NAME` | Pause until that entity's animation finishes. Continue immediately if idle. |
-| `move ACTOR to X Y over N ticks` | Move in a straight line. Resume on arrival. |
+| `move ACTOR_OR_OBJECT to X Y over N ticks` | Move in a straight line. Resume on arrival. |
 | `say ACTOR "TEXT"` | Show the speaker and wrapped text. Each page waits for Z in the foreground and advances automatically in the background. |
 | `choose` | Display the indented options and wait for one selection. |
 | `give ITEM` | Transfer the item to the player from its current location. A second grant never duplicates it. |
 | `remove ITEM` | Move a carried item offstage. If absent, do nothing. |
-| `go ROOM` | End this handler, run leave cleanup, discard the visit and enter the destination. |
+| `go ROOM [at X Y]` | Run leave cleanup and enter the destination. Optional coordinates override the player's position for this visit, before entry handlers run. |
 | `stop` | Return from the entire handler, even inside a branch. |
 
 A test is exactly one of `FLAG`, `NAME is FRAME` or `has ITEM`. Nest
@@ -284,12 +313,30 @@ immediate, allowing only flag updates, tests and `stop`. Allow `go`
 only in player actions and fallbacks. This keeps room transitions
 from recursively triggering other transitions.
 
+Use `go riverbank at 50 100` when descending the stairs. The player
+appears at their foot. Coming back across the bridge instead uses
+`go riverbank at 94 100`. Leaving the boat uses `go riverbank` and
+the room's original player position. Coordinates must be in 0–120
+and the arrival must fit the destination's walk interval or rectangle.
+
 ## When a boat or train arrives
 
 Use 30 story ticks per second. Durations and timer intervals are positive
-integers. Each timer first fires one full interval after entry completes,
-then repeats at that interval. Each event needs exactly one timer and
-one handler in its room.
+integers. Both timers count from the end of foreground entry. Use
+`every N ticks emit EVENT` for a recurring event and `after N ticks emit EVENT`
+for one occurrence per visit. Each event needs exactly one timer and one
+handler in its room. Leaving the room cancels outstanding timers.
+
+The knight challenges the dragon once per boat trip. This timer runs
+alongside the moving window and any conversation with the child.
+
+```text
+  after 30 ticks emit challenge
+
+  on event challenge background
+    unless guest
+      say knight "none shall pass!"
+```
 
 Choose one mode per event. For example, the station uses this script.
 
@@ -313,6 +360,20 @@ for 60 ticks plus 15 per row on each page. Other speakers wait for that
 caption to finish. Z always belongs to the foreground. The porter can
 hand over the suitcase while the second announcement line is still visible.
 
+For a one-time entrance, choose either `on enter` or `on enter background`
+in a room. The latter starts on the first interactive tick before other background
+timers run. It follows the same limits as background events.
+The Ride keeps the passengers in view as the house slides past. Its
+art template draws the street relative to the moving window.
+
+```text
+  on enter background
+    move window to 44 29 over 105 ticks
+    show dock idle
+    show guide idle
+    say guide "ride stopped. exit at dock."
+```
+
 **Cutscene.** Use `on event EVENT cutscene` for a performance that needs
 control. Existing `on event EVENT` scripts keep this behavior. A cutscene
 waits for the current line, movement or animation wait to finish. It can
@@ -335,6 +396,11 @@ compiler rejects test instructions so they cannot ship with a game.
 
 ```text
 life upstairs
+  wait 106 ticks
+  tap right
+  expect target dock
+  tap z
+  expect room riverbank
   hold right 30 ticks
   expect target stairs
   tap z
@@ -356,11 +422,32 @@ Each `life NAME` starts a fresh game. Give it a unique name other than
 - `expect FIELD VALUE` checks the last completed tick without advancing
   time. Try `room`, `target`, `verb`, `item`, `speaker`, `page`, `choice`
   or `saved_choice`. Use `ambient_speaker`, `ambient_page` and `ambient_age`
-  for the caption. Choice and page numbers start at 1.
+  for the caption. Choice and page numbers start at 1. In a walk
+  rectangle, `expect picker true` checks that options are open.
 - `expect FIELD NAME VALUE` checks a named property. Use `frame` with
   a pose name, or `visible`, `has`, `taken` and `flag` with `true` or
   `false`. Flags used by the story start out false. An unknown name
   or absent field fails the check.
+- `expect at NAME X Y` compares an entity's exact position with a pair
+  of integer pixel coordinates from 0 through 120. Hidden entities
+  retain their position. Check `visible` separately when it matters.
+- `expect absent FIELD` checks for an empty `target`, `verb`, `item`,
+  `speaker`, `choice`, `saved_choice` or `ambient_speaker`. The compiler
+  rejects other field names so a spelling mistake cannot pass the test.
+
+In [the bridge life](../../src/spiel/examples/ride/ride.lives.spiel)
+the child is already visible one pixel before Wave comes into reach.
+
+```spiel
+  expect visible kid true
+  expect at kid 37 89
+  expect at player 54 69
+  expect absent target
+  tap down
+  expect at player 54 70
+  expect target kid
+  expect verb wave
+```
 
 ## Checks for the first implementation
 

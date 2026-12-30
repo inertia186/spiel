@@ -78,6 +78,39 @@ at build time and emits instructions for the wave. The cart only needs
 the compiled output and the code to use it. The source files and parser
 stay on the development machine.
 
+## Compact stories
+
+When you need more Lua tokens, try `--compact` in the development checkout.
+
+```sh
+spiel budget ride --native
+spiel build ride -o build/ride.p8
+spiel build ride --compact -o build/river.p8
+spiel run ride --compact
+spiel test --demo ride --compact --life two_rows
+```
+
+Run `spiel budget ride` to compare Lua source lengths using Python
+alone. The same command accepts your ordered story files and `--template`.
+Add `--native` for measured tokens, remaining tokens and compressed code
+bytes. It uses temporary copies and your own PICO-8 executable. A
+token-limit diagnostic on a padded cart supplies the token count after
+subtracting the known padding. A separate HTML export supplies the PXA
+compressed code size. An unlabeled template gets a temporary label.
+The command leaves both the game and the build directory alone.
+
+You can use the same `--compact` option for `check`, `build` or `run` with your
+own source files. In Python, pass `compact=True` to `assemble` or
+`cartridge`. The default output exposes the compiled Lua tables directly.
+A compact cart reconstructs those tables once at startup. Both builds
+have the same room scripts, sprites and interpreter.
+
+A lower token count can cost more startup work, temporary memory or
+compressed bytes. Test the version you plan to ship. The compact story
+must fit in a single string of at most 32,767 characters. The two builds
+have separate fingerprints, so keep recordings with their own carts.
+See [the design decision and measured trade-offs](../decisions/0005-compact-stories.md).
+
 ## Let each game choose how much to use
 
 Make two decisions independently. What should the tools generate at

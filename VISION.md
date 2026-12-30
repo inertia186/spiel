@@ -42,6 +42,8 @@ when the game needs to interpret scenes during play.
 - [Monkey Lives](docs/engines/SPIELER.md#monkey-lives) tests Spieler stories with
   seeded button presses and playthroughs written in SPIEL. Each life
   gets a recording that can be replayed in native PICO-8.
+  [Inspect a recording](docs/testing/inspect.md) to follow a puzzle across
+  rooms, check a control selection or capture a frame from a replay.
 
 ## Examples
 
@@ -53,9 +55,14 @@ selection, matching and undo. The cartridge contains no Spieler code.
 for its wave cards and exhibits. Authors pair waves by name. The build
 turns those names into the card numbers the game already uses.
 
-**The Ride** shares a window between the [riverbank](src/spiel/examples/ride/riverbank.spiel)
-and the [kitchen](src/spiel/examples/ride/kitchen.spiel). Open it upstairs and the
-window stays open when you go back down.
+**The Ride** shows you a window from a moving boat. Step onto the
+[riverbank](src/spiel/examples/ride/riverbank.spiel), climb to the
+[kitchen](src/spiel/examples/ride/kitchen.spiel) and open it. Board
+again to see the open window from the water. On the
+[bridge](src/spiel/examples/ride/bridge.spiel), the dragon needs a
+stand-in and two rows to himself. A knight who knows the routine or an
+echo in the arch can take care of the roar. Both routes lead to the
+dragon's first ride photo.
 
 **The Station** uses the same engine for a [different story](src/spiel/examples/station/station.spiel).
 The player can finish a conversation with the porter and collect a

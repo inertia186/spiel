@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from spiel.scene import DEMOS, ENGINE, EXAMPLES, assemble, cartridge, compile_story
-from spiel.lives import lives, monkey, record_life, replay
+from spiel.lives import checkpoint_errors, lives, monkey, play, record_life, replay, validate_record
 
 PICO8 = os.getenv("PICO8_BIN", "/Applications/PICO-8.app/Contents/MacOS/pico8")
 HELPERS = """
@@ -42,6 +42,7 @@ class SpielerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             for demo in DEMOS:
                 cart = cartridge(demo)
+                compact = cartridge(demo, compact=True)
                 self.assertNotIn("spieler lives complete", cart)
                 routes = lives(EXAMPLES / demo / f"{demo}.lives.spiel")
                 routes["monkey"] = monkey(1, 360), []
@@ -51,21 +52,40 @@ class SpielerTests(unittest.TestCase):
                         result = record_life(path, cart, demo, name, 1, inputs, checks)
                         self.assertEqual(json.loads(path.read_text()), result)
                         self.assertEqual(len(result["states"]), len(inputs))
+                        observed = []
+                        play(compact, 1, inputs, observed)
+                        for tick, (expected, actual) in enumerate(zip(result["states"], observed, strict=True), 1):
+                            self.assertEqual(expected, actual, f"compact {demo} {name} tick {tick}")
+
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
+    def test_compact_dialogue(self):
+        lines = ["001", "-2", "s01", "m3", "a0", 'a|b~c^d', 'he said "yes"', r"a\b", "]]", "0x10"]
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "words.spiel"
+            source.write_text("start a1\nactor player sprite 1\nroom a1\n  place player at 0 0\n"
+                              "  after 32767 ticks emit later\n  on event later background\n    stop\n"
+                              "  on enter\n" + "".join(f"    say player {json.dumps(v)}\n" for v in lines))
+            art = (EXAMPLES / "station/station.p8").read_text()
+            game = assemble(art, [source], compact=True)
+        checks = 'assert(s.timers[1].left==32767 and s.stage.player.x==0,"numeric operands")\n'
+        for v in lines:
+            checks += f'assert(s.task.pages[1][1]=={json.dumps(v)},"text") tap(4)\n'
+        self.native("station", checks, game)
 
     @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
     def test_replay_guards(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "life.json"
             ride = cartridge("ride")
-            record = record_life(path, ride, "ride", "stairs", 3, [2] * 30 + [0, 16], [])
+            record = record_life(path, ride, "ride", "dock", 3, [0] * 106 + [2, 0, 16], [])
             with self.assertRaisesRegex(ValueError, "different Spieler cartridge"):
                 replay(cartridge("station"), record)
             with self.assertRaisesRegex(ValueError, "Invalid button tape"):
                 replay(ride, dict(record, inputs=[64]))
-            with self.assertRaisesRegex(ValueError, "tick 32 expected room=riverbank"):
-                replay(ride, dict(record, checks=[[32, "room", "riverbank", "test"]]))
+            with self.assertRaisesRegex(ValueError, "tick 109 expected room=bend"):
+                replay(ride, dict(record, checks=[[109, "room", "bend", "test"]]))
             record["states"][1]["room"] = "changed"
-            with self.assertRaisesRegex(ValueError, "diverged on tick 2"):
+            with self.assertRaisesRegex(ValueError, r"diverged on tick 2\nroom expected changed, got bend"):
                 replay(ride, record)
 
     def test_life_syntax(self):
@@ -83,12 +103,67 @@ class SpielerTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "input.spiel:2"):
                     lives(path)
 
+    def test_life_position_and_absence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "test.spiel"
+            path.write_text("life shore\n  wait 1 ticks\n  expect at player 0 120\n  expect absent target\n")
+            inputs, checks = lives(path)["shore"]
+            state = {"room": "shore", "at.player": "0x0000.0000,0x0078.0000"}
+            record = dict(seed=1, inputs=inputs, checks=checks, states=[state])
+            validate_record(record)
+            self.assertEqual(list(checkpoint_errors(record)), [])
+            state.update({"at.player": "0x0000.8000,0x0078.0000", "target": "boat"})
+            errors = list(checkpoint_errors(record))
+            self.assertIn("test.spiel:3: tick 1 expected at.player=0,120, got 0.5,120", errors[0])
+            self.assertIn("test.spiel:4: tick 1 expected target=-, got boat", errors[1])
+            del state["at.player"]
+            self.assertIn("got -", next(checkpoint_errors(record)))
+            with self.assertRaisesRegex(ValueError, "Invalid checkpoint"):
+                validate_record(dict(record, checks=[[1, "typo", None, "x"]]))
+            for step in ("at player 121 5", "at player 0", "at 3 1 2", "absent itme",
+                         "absent flag typo", "absent room", "absent speaker extra"):
+                path.write_text(f"life bad\n  tap x\n  expect {step}\n")
+                with self.subTest(step=step), self.assertRaisesRegex(ValueError, "test.spiel:3"):
+                    lives(path)
+
+    def test_instruction_locations(self):
+        for demo in DEMOS:
+            paths = [EXAMPLES / f for f in DEMOS[demo]]
+            sources = {}
+            story = compile_story(paths, source_map=sources)
+            self.assertEqual(compile_story(paths), story)
+            for pc, instruction in enumerate(story["code"], 1):
+                location = sources.get(str(pc))
+                if location is None:
+                    self.assertIn(instruction[0], ("jump", "stop"))
+                    continue
+                where, text = location.split("  ", 1)
+                file, number = where.rsplit(":", 1)
+                self.assertEqual((EXAMPLES / file).read_text().splitlines()[int(number)-1].strip(), text)
+                self.assertEqual(instruction[0], text.split()[0])
+            for compact in (False, True):
+                compiled = {}
+                cart = cartridge(demo, compact=compact, source_map=compiled)
+                self.assertEqual(cart, cartridge(demo, compact=compact))
+                self.assertEqual(compiled, sources)
+
     def test_sources(self):
         paths = [EXAMPLES / f for f in DEMOS["ride"]]
         for order in (paths, reversed(paths)):
             ride = compile_story(order)
+            self.assertEqual(ride["start"], "bend")
+            bend = ride["rooms"]["bend"]
+            period, pc, background = bend["timers"][0]
+            self.assertEqual((period, background), (-1, 1))
+            self.assertEqual([t[0] for t in bend["timers"]], [-1, -30, -51])
+            self.assertEqual(ride["code"][pc-1][:2], ["if", ["flag", "guest"]])
+            self.assertIn(["move", "window", 44, 29, 105], ride["code"])
             bank = ride["rooms"]["riverbank"]
-            self.assertEqual(bank["walk"], [6, 44])
+            self.assertEqual(bank["walk"], [6, 94])
+            self.assertIn(["go", "riverbank", 94, 100], ride["code"])
+            self.assertEqual(ride["rooms"]["bridge"]["walk"], [12, 76, 55, 70])
+            self.assertEqual(ride["entities"]["dragon"]["w"], 4)
+            self.assertEqual(ride["entities"]["dragon"]["h"], 3)
             self.assertEqual(bank["actions"][1][3], 8)
             self.assertEqual(ride["entities"]["window"]["frames"]["open"], 17)
             kitchen = ride["rooms"]["kitchen"]
@@ -104,14 +179,23 @@ class SpielerTests(unittest.TestCase):
             self.assertEqual(cart, cartridge(demo))
 
     def test_bad_walk(self):
-        bank, kitchen = [EXAMPLES / f for f in DEMOS["ride"]]
+        bank, kitchen, bridge = [EXAMPLES / f for f in DEMOS["ride"]]
         with tempfile.TemporaryDirectory() as tmp:
             story = Path(tmp) / "broken.spiel"
             for before, after, reason in (
-                ("6 to 44", "44 to 6", "increasing"),
-                ("6 to 44", "6 to 121", "0..120"),
-                ("6 to 44", "13 to 44", "outside walk interval"),
-                ("6 to 44", "6 to 44\n  walk from 4 to 30", "increasing"),
+                ("on enter background", "on enter\n    stop\n  on enter background", "duplicate entry"),
+                ("on enter background", "on enter sideways", "invalid trigger"),
+                ("after 30", "after 0", "1..32767"),
+                ("after 30", "after 32768", "1..32767"),
+                ("after 51 ticks emit breath", "every 2 ticks emit challenge", "invalid timer"),
+                ("emit challenge", "emit challenge_missing", "unpaired events"),
+                ("move window to", "move player to", "cannot control"),
+                ("give wrench", "move wrench to 36 35 over 3 ticks", "actor or object"),
+                ("move window to", "say window \"hello\"\n    move window to", "expected actor"),
+                ("6 to 94", "94 to 6", "increasing"),
+                ("6 to 94", "6 to 121", "0..120"),
+                ("6 to 94", "13 to 94", "outside walk interval"),
+                ("6 to 94", "6 to 94\n  walk from 4 to 30", "increasing"),
                 ("within 8", "within 0", "1..120"),
                 ("within 8", "within 121", "1..120"),
                 ("within 8", "within 8\n    stop\n  on climb stairs within 9", "duplicate handler"),
@@ -119,10 +203,10 @@ class SpielerTests(unittest.TestCase):
                 with self.subTest(after=after):
                     story.write_text(bank.read_text().replace(before, after))
                     with self.assertRaisesRegex(ValueError, rf"broken.spiel:\d+: .*{reason}"):
-                        compile_story([story, kitchen])
+                        compile_story([story, kitchen, bridge])
 
     def test_bad_sources(self):
-        bank, kitchen = [EXAMPLES / f for f in DEMOS["ride"]]
+        bank, kitchen, bridge = [EXAMPLES / f for f in DEMOS["ride"]]
         source = kitchen.read_text()
         with tempfile.TemporaryDirectory() as tmp:
             story = Path(tmp) / "broken.spiel"
@@ -134,6 +218,9 @@ class SpielerTests(unittest.TestCase):
                 ("with pie within 13", "with pie\n    stop\n  on use wrench with pie within 13", "duplicate handler"),
                 ("wait kid", "wait ghost", "missing placement"),
                 ("go riverbank", "go attic", "invalid transition"),
+                ("go riverbank at 50 100", "go riverbank at 95 100", "arrival outside"),
+                ("go riverbank at 50 100", "go riverbank at 94 121", "0..120"),
+                ("go riverbank at 50 100", "go riverbank at 50", "expected at"),
                 ("clear wave_pending", "go riverbank", "invalid transition"),
                 ("emit boat_passes", "emit typo", "unpaired events"),
                 ("boat_passes background", "boat_passes unknown", "invalid event mode"),
@@ -151,7 +238,44 @@ class SpielerTests(unittest.TestCase):
                 with self.subTest(after=after):
                     story.write_text(source.replace(before, after))
                     with self.assertRaisesRegex(ValueError, rf"broken.spiel:\d+: .*{reason}"):
-                        compile_story([bank, story])
+                        compile_story([bank, story, bridge])
+
+    def test_walk_rectangle(self):
+        bank, kitchen, bridge = [EXAMPLES / f for f in DEMOS["ride"]]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "deck.spiel"
+            for bounds, reason in (("12 55 to 76 55", "increasing"),
+                                   ("12 70 to 76 55", "increasing"),
+                                   ("12 0 to 12 70", "increasing"),
+                                   ("12 0 to 76 121", "0..120"),
+                                   ("12 59 to 76 70", "player outside"),
+                                   ("12 55 to 76 70\n  walk from 1 to 90", "increasing")):
+                with self.subTest(bounds=bounds):
+                    path.write_text(bridge.read_text().replace("12 55 to 76 70", bounds))
+                    with self.assertRaisesRegex(ValueError, rf"deck.spiel:\d+: .*{reason}"):
+                        compile_story([bank, kitchen, path])
+            for point in ("12 54", "77 55", "76 71"):
+                path.write_text(bank.read_text().replace("go bridge", f"go bridge at {point}"))
+                with self.assertRaisesRegex(ValueError, r"deck.spiel:\d+: .*arrival outside"):
+                    compile_story([path, kitchen, bridge])
+
+    def test_bad_sprite_size(self):
+        bank, kitchen, bridge = [EXAMPLES / f for f in DEMOS["ride"]]
+        with tempfile.TemporaryDirectory() as tmp:
+            story = Path(tmp) / "oversize.spiel"
+            for before, after, reason in (
+                ("size 4 3", "size 0 3", "1..16"),
+                ("size 4 3", "size 4", "expected size"),
+                ("sprite 32", "sprite 30", "sprite sheet"),
+                ("sprite 32", "sprite 224", "sprite sheet"),
+                ("size 4 3", "size 4 3\n  frame tail 31", "sprite sheet"),
+                ("size 4 3", "size 4 3\n  animation fly every 1 ticks frames 32 31", "sprite sheet"),
+                ("photo sprite 26", "photo sprite 26 size 2 1", "expected size"),
+            ):
+                with self.subTest(after=after):
+                    story.write_text(bridge.read_text().replace(before, after))
+                    with self.assertRaisesRegex(ValueError, rf"oversize.spiel:\d+: .*{reason}"):
+                        compile_story([story, kitchen, bank])
 
     def native(self, demo, checks, cart=None):
         code, gfx = (cart or cartridge(demo)).split("__gfx__", 1)
@@ -164,8 +288,46 @@ class SpielerTests(unittest.TestCase):
             self.assertIn("SPIELER PASS", output.splitlines(), output)
 
     @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
+    def test_bend(self):
+        self.native("ride", """
+assert(s.room=="bend" and s.target=="window" and not visible("dock"),"under way")
+tap(1) tap(4)
+assert(s.task.speaker=="kid" and s.flags.met_kid,"ask about the window")
+ticks(27)
+assert(not s.caption,"before challenge")
+ticks(1)
+assert(s.caption.speaker=="knight" and s.task.speaker=="kid","overlapping lines")
+ticks(21)
+assert(s.stage.dragon.x==120 and s.stage.dragon.anim,"inhale")
+ticks(54)
+assert(not s.caption and s.stage.window.x>44 and not visible("dock"),"no early exit")
+ticks(1)
+assert(s.stage.window.x==44 and visible("dock") and visible("guide"),"at the landing")
+assert(s.caption.speaker=="guide" and s.task.speaker=="kid","read through stop")
+assert(s.stage.dragon.x==84 and s.stage.dragon.anim==story.entities.dragon.animations.inhale,"breath held")
+ticks(300)
+assert(not s.caption and not s.timers[1].task and s.task.speaker=="kid","no repeat")
+tap(4)
+assert(s.target=="kid","keep target as dock appears")
+tap(0) tap(4)
+assert(s.room=="riverbank" and s.flags.ashore,"step off")
+key=1 ticks(13) tap(4)
+assert(s.room=="bend" and s.stage.window.x==113 and not visible("dock"),"new trip")
+ticks(105)
+assert(not visible("dock"),"same travel time on return")
+ticks(1)
+assert(s.caption.pages[1][1]=="you again? mind the gap.","remember returning guest")
+assert(s.stage.dragon.anim==story.entities.dragon.animations.roar,"the show goes on")
+tap(1) tap(4)
+assert(not s.caption and s.room=="riverbank","leave during announcement")
+_init()
+assert(s.room=="bend" and not s.flags.ashore and not s.flags.met_kid,"new ride")
+""")
+
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
     def test_ride(self):
         self.native("ride", """
+ticks(106) tap(1) tap(4)
 assert(s.room=="riverbank" and s.frame.window=="idle","first view")
 key=0 ticks(10)
 assert(s.stage.player.x==6,"left edge")
@@ -183,7 +345,7 @@ assert(s.target=="window","choose distant action")
 tap(2)
 assert(s.target=="stairs","choose climb")
 key=1 ticks(8)
-assert(s.stage.player.x==44 and s.stage.player.y==100,"right edge")
+assert(s.stage.player.x==50 and s.stage.player.y==100,"at stairs")
 tap(4)
 assert(s.room=="kitchen" and s.target=="stairs" and #s.actions==1,"upstairs")
 key=0 ticks(4)
@@ -239,10 +401,10 @@ tap(0)
 assert(s.target=="stairs" and s.actions[s.verb][1]=="descend","reach stairs")
 tap(4)
 assert(s.room=="riverbank" and not s.flags.wave_pending and #s.timers==0,"cleanup")
-assert(s.stage.player.x==12 and s.target=="window","return to dock")
-tap(4)
+assert(s.stage.player.x==50 and s.target=="stairs","arrive at foot of stairs")
+tap(2) tap(4)
 assert(s.task.pages[1][1]=="i can smell the pie from","shared window")
-tap(4) key=1 ticks(30) tap(4)
+tap(4) tap(3) tap(4)
 assert(s.timers[1].left==180 and s.flags.waved_back and s.frame.window=="open","new visit")
 assert(s.stage.player.x==24 and s.target=="stairs","arrive at landing again")
 _init()
@@ -252,6 +414,7 @@ assert(not s.flags.waved_back and s.frame.window=="idle","new game")
     @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
     def test_wrench_reach(self):
         self.native("ride", """
+ticks(106) tap(1) tap(4)
 key=0 ticks(6) tap(4)
 assert(s.bag.wrench and not visible("wrench"),"take wrench")
 key=1 ticks(38) tap(4)
@@ -272,12 +435,14 @@ assert(s.bag.pie and s.bag.wrench and not visible("pie"),"unbolt pie")
 tap(4)
 assert(s.target=="window" and #s.inventory==2,"counter is empty")
 _init()
+ticks(106) tap(1) tap(4)
 assert(visible("wrench") and not s.bag.pie and not s.bag.wrench,"reset puzzle")
 """)
 
     @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
     def test_pie_on_sill(self):
         self.native("ride", """
+ticks(106) tap(1) tap(4)
 key=0 ticks(6) tap(4)
 key=1 ticks(38) tap(4)
 key=1 ticks(31) tap(5) tap(4) tap(4)
@@ -287,7 +452,7 @@ tap(4)
 assert(s.frame.window=="with_pie","opening again keeps pie")
 key=0 ticks(31) tap(4)
 assert(s.room=="riverbank" and s.frame.window=="with_pie","visible from dock")
-key=1 ticks(32) tap(4)
+tap(4)
 assert(not visible("pie") and not s.flags.pie_noticed,"empty counter on return")
 key=1 ticks(24) tap(3) tap(4)
 assert(s.flags.wave_pending,"wave over pie")
@@ -306,7 +471,7 @@ ticks(32)
 assert(s.stage.kid.hidden and s.task.speaker=="player","boat moves during dialogue")
 tap(4)
 key=0 ticks(24) tap(4)
-key=1 ticks(32) tap(4)
+tap(4)
 ticks(232)
 assert(s.flags.pie_noticed and not s.task and s.stage.kid.hidden,"only one comment")
 _init()
@@ -316,6 +481,7 @@ assert(not s.flags.pie_noticed and s.frame.window=="idle","reset mystery")
     @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
     def test_boat_controls(self):
         self.native("ride", """
+ticks(106) tap(1) tap(4)
 key=1 ticks(30) tap(4)
 key=1 ticks(24) tap(4) tap(3)
 ticks(s.timers[1].left-1)
@@ -333,10 +499,200 @@ ticks(s.timers[1].left+20)
 assert(s.caption and s.caption.speaker=="kid","caption")
 key=0 ticks(18) tap(4)
 assert(s.room=="riverbank" and not s.caption and #s.timers==0,"leave during caption")
-key=1 ticks(30) tap(4)
+assert(s.target=="stairs","can climb again without walking")
+tap(4)
 ticks(100)
 assert(s.stage.kid.hidden and not s.caption,"old boat canceled")
 """)
+
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
+    def test_wave_before_invitation(self):
+        self.native("ride", """
+-- Take the other puzzle's props on the trip.
+ticks(106) tap(1) tap(4)
+key=0 ticks(6) tap(4)
+key=1 ticks(44) tap(4)
+key=1 ticks(31) tap(5) tap(4) tap(4)
+assert(s.bag.wrench and s.bag.pie,"two items")
+key=0 ticks(7) tap(4) tap(3) tap(4)
+ticks(s.timers[1].left+40)
+assert(s.flags.waved_back and not s.flags.invited,"wave early")
+key=0 ticks(24) tap(4)
+key=1 ticks(60)
+assert(s.stage.player.x==94 and s.target=="bridge","right edge")
+tap(4)
+key=1 ticks(64)
+tap(4) tap(4) tap(4) tap(4) tap(3)
+ticks(s.timers[1].left+32)
+assert(s.task.cursor==2 and s.caption.speaker=="knight","performance during choice")
+ticks(75)
+assert(s.stage.dragon.anim and s.task.cursor==2,"roar while choosing")
+tap(4)
+assert(not s.flags.invited and not s.task,"decline for now")
+tap(4) tap(4) tap(4) tap(4) tap(4) tap(4)
+assert(s.flags.invited and not s.flags.covered,"accept later")
+key=0 ticks(42) tap(4) tap(4) tap(4)
+assert(s.task.pages[1][1]=="your boat's ready. hop in.","remembered earlier wave")
+tap(4)
+key=0 ticks(22) tap(4)
+assert(s.room=="riverbank" and s.stage.player.x==94 and not s.caption,"bridge landing")
+key=0 ticks(69) tap(4)
+ticks(106)
+assert(s.flags.guest and visible("arch") and not visible("dock"),"saved seats")
+tap(1) tap(4) tap(4) tap(4) tap(4)
+assert(s.room=="riverbank" and #s.inventory==3 and s.bag.photo,"keep all three items")
+key=1 ticks(13) tap(4)
+ticks(106)
+assert(visible("dock") and not visible("arch") and not s.flags.guest,"normal service")
+assert(visible("dragon") and s.stage.dragon.x==84 and s.stage.dragon.y==17,"back on the bridge")
+tap(1) tap(4)
+assert(s.room=="riverbank" and s.bag.photo and s.bag.pie,"no repeated ending")
+_init()
+assert(not s.bag.photo and not s.flags.covered and not s.flags.invited,"reset guest")
+""")
+
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
+    def test_tune_before_invitation(self):
+        self.native("ride", """
+ticks(106) tap(1) tap(4)
+key=0 ticks(6) tap(4)
+key=1 ticks(85) tap(5)
+assert(s.stage.player.x==91 and s.target!="bridge","nut just out of reach")
+tap(1)
+assert(s.target=="bridge","nut within reach")
+tap(4) tap(4) tap(4)
+assert(s.frame.bridge=="tuned" and s.bag.wrench and not s.flags.covered,"early tuning")
+tap(5) tap(4)
+assert(s.task.pages[1][1]=="any louder and the moon will","already tuned")
+tap(4)
+key=0 ticks(42) tap(4)
+key=1 ticks(24) tap(4) tap(3) tap(4)
+ticks(s.timers[1].left+40)
+assert(s.flags.waved_back,"seats reserved")
+key=0 ticks(24) tap(4)
+key=0 ticks(25) tap(4)
+ticks(106)
+assert(not s.flags.guest and visible("dock"),"no passenger without an invitation")
+tap(1) tap(4)
+key=1 ticks(82) tap(4)
+assert(s.frame.bridge=="tuned","shared marker")
+key=1 ticks(64) tap(4) tap(4) tap(4) tap(4) tap(4)
+assert(s.flags.invited and s.flags.covered,"acknowledge earlier solution")
+tap(4)
+key=0 ticks(64) tap(4)
+key=0 ticks(69) tap(4)
+ticks(106)
+assert(s.flags.guest and s.caption.speaker=="echo","echo performs")
+""")
+
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
+    def test_four_directions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "area.spiel"
+            source.write_text("""start hall
+actor player sprite 1
+actor porter sprite 2
+item ticket sprite 4
+item bag sprite 5
+room hall
+  walk from 0 0 to 30 12
+  place player at 15 6
+  place porter at 30 0
+  place ticket at 0 12
+  on take ticket within 1
+    give ticket
+    give bag
+  on talk porter within 2
+    say porter "hello."
+  on show porter within 2
+    say porter "ticket?"
+  on use ticket with porter within 2
+    remove ticket
+    go platform
+room platform
+  place player at 0 0
+  on return player
+    go hall at 0 0
+""")
+            cart = assemble((EXAMPLES / "station/station.p8").read_text(), [source])
+        self.native("station", """
+local p=s.stage.player
+tap(5)
+assert(not s.picker and not s.target,"no empty menu")
+key=0 ticks(30)
+assert(p.x==0 and p.y==6 and not s.target,"left edge")
+key=3 ticks(4)
+assert(p.y==10 and not s.target,"outside reach on y")
+tap(3)
+assert(p.y==11 and s.target=="ticket" and s.stride>0,"vertical reach")
+key=3 ticks(4)
+assert(p.y==12 and s.stride==0,"lower edge")
+tap(4)
+key=1 ticks(36)
+assert(p.x==30 and p.y==12 and not s.target,"right edge")
+key=2 ticks(19)
+assert(p.y==0 and s.target=="porter","upper edge")
+tap(5) tap(3)
+assert(s.picker and s.verb==2 and p.y==0,"change action in place")
+tap(4)
+assert(not s.picker and s.task.pages[1][1]=="ticket?","confirm")
+tap(4) tap(5) tap(0)
+assert(s.item=="bag" and p.x==30,"wrap back to last item")
+tap(1)
+assert(not s.item,"back to empty hand")
+tap(1) tap(5)
+assert(not s.picker and not s.item and p.x==30 and p.y==0,"cancel")
+tap(5) tap(1) tap(4)
+assert(s.room=="platform" and s.bag.bag and not s.bag.ticket and not s.picker,"use item")
+tap(4)
+assert(s.room=="hall" and s.stage.player.x==0 and s.stage.player.y==0,"zero arrival")
+""", cart)
+
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
+    def test_one_shot(self):
+        art = (EXAMPLES / "station/station.p8").read_text()
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "once.spiel"
+            source.write_text("""start platform
+actor player sprite 1
+actor porter sprite 2
+room platform
+  place player at 16 80
+  place porter at 72 80
+  after 3 ticks emit whistle
+  on enter
+    say porter "ready?"
+  on event whistle cutscene
+    say porter "all aboard!"
+  on talk porter
+    say player "wait."
+  on exit porter
+    go exit
+room exit
+  place player at 16 80
+  on return player
+    go platform
+""")
+            cart = assemble(art, [source])
+        self.native("station", """
+ticks(40)
+assert(s.timers[1].left==3,"wait for entry")
+tap(4) tap(4)
+ticks(1)
+assert(s.timers[1].left==1,"tick before whistle")
+ticks(10)
+assert(s.timers[1].due and s.task.speaker=="player","wait through dialogue")
+tap(4)
+assert(s.task.event and s.task.speaker=="porter","run once when free")
+tap(4)
+ticks(20)
+assert(not s.task and s.timers[1].left==0,"do not repeat")
+tap(3) tap(4) tap(4) tap(4)
+assert(s.room=="platform" and s.timers[1].left==3,"fresh visit")
+tap(3) tap(4)
+ticks(4)
+assert(s.room=="exit" and not s.task and #s.timers==0,"cancel on departure")
+""", cart)
 
     @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
     def test_overlapping_announcements(self):

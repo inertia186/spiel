@@ -50,6 +50,7 @@ local function snapshot()
  field("room",s.room)
  field("target",s.target)
  field("item",s.item)
+ if s.scene.walk and s.scene.walk[3] then field("picker",s.picker or false) end
  if not s.task then
   assert(not s.item or s.bag[s.item],"missing selected item")
   if s.target then
@@ -79,12 +80,18 @@ local function snapshot()
  end
  for i,clock in ipairs(s.timers) do
   task("background."..i..".",clock.task)
-  assert(clock.left>0 and clock.left<=clock.period,"invalid timer")
+  local interval=s.scene.timers[i][1]
+  if interval<0 then
+   assert(clock.period==0 and clock.left>=0 and clock.left<=-interval,"invalid one-shot")
+  else
+   assert(clock.left>0 and clock.left<=clock.period,"invalid timer")
+  end
   field("timer."..i,clock.left..","..tostr(clock.due or false))
  end
  printh(row)
 end
 
+-- optional trace
 srand(seed)
 _init()
 for i=1,#tape/2 do

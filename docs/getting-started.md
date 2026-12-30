@@ -77,8 +77,11 @@ explicitly when it has a different name from the first story file.
 
 ```sh
 spiel example ride river
-spiel build river/riverbank.spiel river/kitchen.spiel --template river/ride.p8 -o build/ride.p8
+spiel build river/riverbank.spiel river/kitchen.spiel river/bridge.spiel \
+  --template river/ride.p8 -o build/ride.p8
+spiel test --cart build/ride.p8 --lives river/ride.lives.spiel
 ```
 
 See [the language reference](language/SPIEL.md) for how the stairs connect
-the rooms and how the shared window remembers its appearance.
+the rooms and how the shared window remembers its appearance. Follow the
+`two_rows` life to see how the knight and the child help the dragon.

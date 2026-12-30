@@ -33,8 +33,12 @@ reply, and **Z** to act or advance dialogue. **X** cycles through carried
 items and back to empty hands. When an item is selected, choose a target
 and press **Z** to use it.
 
-- **Ride (0.2 experiment).** In a source checkout, hold **Right** to walk
-  along the riverbank until **Climb** appears. Press **Z** to go upstairs.
+- **Ride (0.2 experiment).** Look at the lit window or talk to the kid
+  while the boat rounds the bend. The knight calls out, the dragon
+  takes a breath and the ride stops. When the work lights come on, use
+  **Left/Right** to select **Dock** and **Z** to step off. The boat
+  waits while you read. Walk right past **Board** until **Climb** appears.
+  Press **Z** to go upstairs.
   Walk right from the landing until **Window** appears. Use **Up/Down**
   to choose an action. Wave through the closed window, then open it and
   wave again. After the child replies, walk farther right to examine
@@ -43,7 +47,13 @@ and press **Z** to use it.
   to select it. Press **Z** to use it. At the open window, press **X**
   until the pie is selected, then **Z** to put it on the sill. Stay
   upstairs for the next boat. Try walking as it arrives or waving while
-  it sails past. The child's comment clears automatically.
+  it sails past. The child's comment clears automatically. Descend the
+  stairs, board the boat and look at the same window from the water.
+  Try talking to your fellow passenger again. Past the stairs, cross
+  the bridge. All four arrows walk here. The golden rail looks down
+  on the boats. Press **X** for options when offered. Left/Right picks
+  a carried item or an empty hand and Up/Down changes actions. Press
+  **Z** to confirm or **X** to go back.
 - **Station.** Talk to the porter. Highlight the second question and
   wait for the announcement. Change your answer and press **Z** while
   the announcer speaks. Pick up the claim ticket, press **X** and use
@@ -52,15 +62,40 @@ and press **Z** to use it.
 These controls describe the source checkout. Cartport builds from a pinned
 SPIEL revision and may show an earlier version.
 
-These are small engine demonstrations. The full ride sequence and the
-dragon's adventure remain in the [game vision](https://github.com/inertia186/cartport/blob/4bbdeaa/game-specs/untitled-adventure/VISION.md).
+## Two rows
+
+<details>
+<summary>How to get the dragon a ride (spoilers)</summary>
+
+1. On foot, walk right past the stairs and **Cross** the bridge. Walk up
+   to the dragon and invite him along. If you decline, ask him again.
+2. Walk left to the knight. Ask him to cover for the dragon. You can
+   keep talking when another boat comes through the arch. Or take the
+   wrench to the bridge. Try it on top, then on the loose nut underneath
+   on the riverbank. The tuned arch can supply the roar instead. You can
+   tune it before or after meeting the dragon.
+3. Walk down to the gold rail near the middle of the bridge. When a
+   boat passes, press **Z** to wave. Or return at the left edge next to
+   the post. Walk left to the stairs and climb to the window. Open it and wave. Wait for a wave back. A wave returned
+   before the invitation counts too.
+4. Back on the riverbank, walk left to **Board**. Once you hear the roar, select
+   **Arch** and **Sail on**. Keep the photo. You can show it to the
+   dragon using **X**, Left/Right to select the photo, then **Z**.
+   The pie puzzle works independently.
+
+</details>
+
+This is one short version of the [game vision](https://github.com/inertia186/cartport/blob/4bbdeaa/game-specs/untitled-adventure/VISION.md).
+The rooms and conversations live in SPIEL. The art template draws the
+moving town, work lights, boats, flames and souvenir.
 
 ## Build and check
 
 `spiel build ride` and `spiel build station` write standalone carts under
 `build/`. See the [tutorial](../getting-started.md) to edit a copy.
 Edit the [riverbank](../../src/spiel/examples/ride/riverbank.spiel),
-[kitchen](../../src/spiel/examples/ride/kitchen.spiel) or [station](../../src/spiel/examples/station/station.spiel).
+[kitchen](../../src/spiel/examples/ride/kitchen.spiel),
+[bridge](../../src/spiel/examples/ride/bridge.spiel) or [station](../../src/spiel/examples/station/station.spiel).
 The [ride](../../src/spiel/examples/ride/ride.p8) and
 [station](../../src/spiel/examples/station/station.p8) art templates supply the sprite
 sheet and a `backdrop()` drawing function. The compiler inserts the same
@@ -92,11 +127,16 @@ Each demo gets two kinds of playtester.
 
 - **A scripted player** follows a [test script](../../docs/language/SPIEL.md#writing-a-life)
   and checks the results at specific ticks. [The Ride](../../src/spiel/examples/ride/ride.lives.spiel)
-  checks the reach boundaries in both rooms, the child's reply and what
-  happens when you leave early. Its second life, `loose_pie`, checks
+  checks that the landing stays available through a conversation, the
+  reach boundaries on foot, the child's reply and the return trip. Its second life, `loose_pie`, checks
   tool use, a wrong target, inventory persistence across visits and
   the passenger's reaction to the pie. In `passing_boat` the player walks
   on the arrival tick, waves and heads downstairs before the boat leaves.
+  The fourth life, `two_rows`, takes the player through all five rooms,
+  gets the dragon aboard and shows him his photo. In `hollow_arch`,
+  the player takes the wrench and finds a second solution to the roar.
+  In `rail_wave` the player moves diagonally, opens options, cancels
+  during the knight's speech and reserves the seats from the bridge.
   [The Station](../../src/spiel/examples/station/station.lives.spiel) checks
   simultaneous announcements, dialogue choices and the ticket exchange.
 - **A monkey** tries random presses, holds, chords and releases for 360
@@ -112,10 +152,18 @@ spiel test --demo ride --seeds 10 --frames 600 --output .tmp/boats
 spiel test --replay .tmp/boats/ride-monkey-7.json
 ```
 
+To isolate one story, use `--life two_rows` with `--demo ride`. To test
+only random inputs, use `--life monkey`. [Inspect a recording](../testing/inspect.md)
+with `spiel inspect` to find changes to a flag, see the buttons held at
+a tick or reproduce a particular frame.
+
 The scripted lives run once at the first seed. Random lives use consecutive
 seeds starting at `--first-seed` (default 1, maximum 32767). For another
 Spieler game, pass `--cart game.p8` and optionally `--lives game.lives.spiel`.
-Supply the same compiled cart with `--cart` on replay.
+Supply the same compiled cart with `--cart` on replay. To find out
+[which branch ran](../testing/inspect.md#why-did-the-dragon-stay-behind),
+record with `--trace` using a demo or `--source` and the story files.
+The trace includes the script text and source locations.
 
 The [test driver](../../src/spiel/runtime/pico8/spieler-lives.lua) runs in a temporary
 copy of the cart. It calls the real update and draw functions each tick,
@@ -127,8 +175,9 @@ inputs and any captured states in the recording directory.
 
 Test code and tapes use space only in the temporary cart. The driver
 models `btnp` on press edges and the clock at 30 ticks per second.
-These checks cover game state. Visual presentation and whether a player
-can discover a solution still need playtesting.
+These checks cover game state. A captured image shows one draw from a
+verified replay. Readability in motion and whether a player can discover
+a solution still need playtesting.
 
 ## Design
 
@@ -178,16 +227,23 @@ an author connects a player action to a later event.
       play kid wave
       wait kid
       set waved_back
+      if covered
+        unless has photo
+          say kid "two rows saved! come aboard!"
     if window is with_pie
       unless pie_noticed
         set pie_noticed
         say kid "that's funny. that pie's been missing for twenty years."
     move kid to 112 80 over 32 ticks
+    # Catch a greeting sent as the boat pulls away.
     if wave_pending
       clear wave_pending
       play kid wave
       wait kid
       set waved_back
+      if covered
+        unless has photo
+          say kid "two rows saved! come aboard!"
     hide kid
 ```
 
@@ -227,14 +283,16 @@ compiler's `assemble(template, paths)` also accepts a game's own art
 template as text and a list of paths to its story files. It returns
 the source of a standalone cart.
 
-Measure again as scenes are added. These sketches use Lua tables for
-instructions. The cost of dialogue and branching will grow with the story.
+Measure again as scenes are added. The default build writes the
+instruction tables as Lua literals. [Compact builds](../compiler/PRECOMPILER.md#compact-stories)
+read those tables from a string at startup and use fewer tokens in the
+examples. Both run the same engine.
 
 ## How we'll know it's reusable
 
 1. Run the kitchen scene. Wave through a closed window, open it, wave
    again and get exactly one reply. Leave before the next reply and
-   check that it doesn't follow you upstairs.
+   check that it doesn't follow you downstairs.
 2. Swap in a tiny railway station. Give the porter a claim ticket to
    collect a suitcase while a train announcement plays. Switch the event
    to `cutscene` and check that the exchange still completes exactly once.
