@@ -14,9 +14,9 @@ from spiel.scene import EXAMPLES, DEMOS
 class PackageTests(unittest.TestCase):
     def test_compiled_cartridges(self):
         expected = {
-            "ride": "3c9381667566922020f8befe756ee45aff225ccb457071d4a5a67d7ae601c794",
-            "station": "e559d902a69aad3e647b6d7f43b0f207bb64728d12c22a9c4b37b82e2b7bf644",
-            "lamp": "5971746e6b77ddb7cfac3d534d6e0031b9c34b67f7a8d569f26b3f957241f262",
+            "ride": "1781edf5976a8c76815e40304fd1ea93b688cc2b0b1eaa239c9b7c185a35b235",
+            "station": "9b700196ce52bdac0c21aeaba98376967814d3b05b884d1df5ce44c2457bb055",
+            "lamp": "badb15fbaa7fd4540fec6e1530576f57081bc801ae09086761e4776bd980f474",
         }
         for name, digest in expected.items():
             self.assertEqual(hashlib.sha256(spiel.cartridge(name).encode()).hexdigest(), digest)

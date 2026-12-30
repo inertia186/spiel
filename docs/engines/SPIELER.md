@@ -42,11 +42,15 @@ and press **Z** to use it.
   the clue to find a tool, take it upstairs and press **X** at the pie
   to select it. Press **Z** to use it. At the open window, press **X**
   until the pie is selected, then **Z** to put it on the sill. Stay
-  upstairs for the next boat. The published 0.1.0 demo uses left/right
-  target selection in both rooms and has no action for the pie.
+  upstairs for the next boat. Try walking as it arrives or waving while
+  it sails past. The child's comment clears automatically.
 - **Station.** Talk to the porter. Highlight the second question and
-  wait for the announcement. Dismiss both lines and check the cursor.
-  Pick up the claim ticket, press **X** and use it on the porter.
+  wait for the announcement. Change your answer and press **Z** while
+  the announcer speaks. Pick up the claim ticket, press **X** and use
+  it on the porter. The announcement needs no acknowledgement.
+
+These controls describe the source checkout. Cartport builds from a pinned
+SPIEL revision and may show an earlier version.
 
 These are small engine demonstrations. The full ride sequence and the
 dragon's adventure remain in the [game vision](https://github.com/inertia186/cartport/blob/4bbdeaa/game-specs/untitled-adventure/VISION.md).
@@ -66,7 +70,7 @@ Generated carts are disposable.
 From an installed checkout, run `python -m unittest discover -s tests -v`
 to check both programs and play scripted inputs through native PICO-8. The [checks](../../tests/test_spieler.py)
 also exercise invalid source, the 180-tick boat interval, animation
-completion, leaving and reentering, and both announcement interruptions.
+completion, leaving and reentering, ambient speech and cutscene interruptions.
 
 These measurements are for 0.1.0, before the walking experiment.
 The native token counts exclude test code. Compressed counts are the
@@ -91,8 +95,10 @@ Each demo gets two kinds of playtester.
   checks the reach boundaries in both rooms, the child's reply and what
   happens when you leave early. Its second life, `loose_pie`, checks
   tool use, a wrong target, inventory persistence across visits and
-  the passenger's reaction to the pie.
-  [The Station](../../src/spiel/examples/station/station.lives.spiel) checks both interruptions.
+  the passenger's reaction to the pie. In `passing_boat` the player walks
+  on the arrival tick, waves and heads downstairs before the boat leaves.
+  [The Station](../../src/spiel/examples/station/station.lives.spiel) checks
+  simultaneous announcements, dialogue choices and the ticket exchange.
 - **A monkey** tries random presses, holds, chords and releases for 360
   ticks. Its own random stream keeps the buttons independent of random
   draws in the game. The runner reports which rooms each life reached.
@@ -164,7 +170,7 @@ an author connects a player action to a later event.
     play player wave
     set wave_pending
 
-  on event boat_passes
+  on event boat_passes background
     show kid idle at 8 80
     move kid to 48 80 over 20 ticks
     if wave_pending
@@ -177,6 +183,11 @@ an author connects a player action to a later event.
         set pie_noticed
         say kid "that's funny. that pie's been missing for twenty years."
     move kid to 112 80 over 32 ticks
+    if wave_pending
+      clear wave_pending
+      play kid wave
+      wait kid
+      set waved_back
     hide kid
 ```
 
@@ -184,8 +195,9 @@ The precompiler resolves `window` to the artwork and records its position.
 It compiles `on wave window within 15` into an action with a reach limit. Only the interpreter
 can tell whether the player has opened the window when they wave.
 
-Wave early and the next boat gets the greeting. Wave too late and
-another boat will come along. Leave the kitchen and the greeting expires.
+The child checks for a wave under the window and again just before
+leaving. You can walk and wave during the crossing. Leave the kitchen
+and the greeting expires.
 The game can still remember a kid who waved back.
 
 The pie stays on the sill across visits. The passenger notices it once,
@@ -202,9 +214,10 @@ the next pass you see upstairs still triggers the line.
 - Run instructions until a script ends or needs to wait for movement,
   animation, a line of dialogue or a player choice. Remember where to
   resume while the rest of the room keeps moving.
-- Let a room script schedule a recurring event. If a performance needs
-  the speaking actor, interrupt at a line break and restore the pending
-  conversation or choice afterward. Cancel room events on departure.
+- Run background events alongside the player. Show their speech in timed
+  captions above the scene. Reserve input for the foreground. A cutscene
+  can suspend a choice and restore it afterward. Cancel room events and
+  captions on departure.
 
 ## How a game ships
 
@@ -223,8 +236,8 @@ instructions. The cost of dialogue and branching will grow with the story.
    again and get exactly one reply. Leave before the next reply and
    check that it doesn't follow you upstairs.
 2. Swap in a tiny railway station. Give the porter a claim ticket to
-   collect a suitcase. Let a train announcement interrupt his dialogue,
-   then resume without taking the ticket twice.
+   collect a suitcase while a train announcement plays. Switch the event
+   to `cutscene` and check that the exchange still completes exactly once.
 3. Build both with identical interpreter source. Only the game data
    and assets should change. If the station needs a special case in
    the interpreter, find the missing general operation or simplify

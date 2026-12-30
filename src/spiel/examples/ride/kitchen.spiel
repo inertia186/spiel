@@ -35,7 +35,7 @@ room kitchen
     play player wave
     set wave_pending
 
-  on event boat_passes
+  on event boat_passes background
     show kid idle at 8 80
     move kid to 48 80 over 20 ticks
     if wave_pending
@@ -48,6 +48,12 @@ room kitchen
         set pie_noticed
         say kid "that's funny. that pie's been missing for twenty years."
     move kid to 112 80 over 32 ticks
+    # Catch a greeting sent as the boat pulls away.
+    if wave_pending
+      clear wave_pending
+      play kid wave
+      wait kid
+      set waved_back
     hide kid
 
   on look window within 15

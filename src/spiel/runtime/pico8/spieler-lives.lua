@@ -59,6 +59,11 @@ local function snapshot()
  end
  task("",s.task)
  task("saved_",s.saved)
+ if s.caption then
+  field("ambient_speaker",s.caption.speaker)
+  field("ambient_page",s.caption.page)
+  field("ambient_age",s.caption.age)
+ end
  for name in pairs(flags) do field("flag."..name,s.flags[name] or false) end
  for name in all(story.items) do
   field("has."..name,s.bag[name] or false)
@@ -73,6 +78,7 @@ local function snapshot()
   end
  end
  for i,clock in ipairs(s.timers) do
+  task("background."..i..".",clock.task)
   assert(clock.left>0 and clock.left<=clock.period,"invalid timer")
   field("timer."..i,clock.left..","..tostr(clock.due or false))
  end

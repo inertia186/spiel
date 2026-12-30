@@ -137,13 +137,40 @@ life loose_pie
   expect flag pie_noticed false
   wait 1 ticks
   expect flag pie_noticed true
-  expect speaker kid
+  expect ambient_speaker kid
   expect flag waved_back false
-  tap z
-  wait 31 ticks
+  tap down
+  expect verb wave
+  expect ambient_speaker kid
+  wait 120 ticks
   expect visible kid false
   hold left 24 ticks
   tap z
   expect room riverbank
   expect frame window with_pie
   expect has pie false
+
+life passing_boat
+  hold right 30 ticks
+  tap z
+  hold right 24 ticks
+  tap z
+  tap down
+  expect verb wave
+  wait 149 ticks
+  # Start walking on the arrival tick. Wave as the boat approaches.
+  hold left 5 ticks
+  expect visible kid true
+  expect verb wave
+  tap z
+  expect flag wave_pending true
+  wait 32 ticks
+  expect flag waved_back false
+  wait 1 ticks
+  expect flag waved_back true
+  hold left 19 ticks
+  expect target stairs
+  expect visible kid true
+  tap z
+  expect room riverbank
+  expect flag wave_pending false

@@ -38,7 +38,7 @@ finding a hidden key and editing the ending.
 | --- | --- | --- |
 | [The Last Boat](src/spiel/examples/lamp) | `spiel run lamp` | An item appears when the lamp lights up. |
 | [The Ride](src/spiel/examples/ride) | `spiel run ride` | A child waves back from a passing boat. |
-| [The Station](src/spiel/examples/station) | `spiel run station` | An interrupted conversation resumes at the same choice. |
+| [The Station](src/spiel/examples/station) | `spiel run station` | Talk to the porter while the station announcements play. |
 
 The [development checkout](CONTRIBUTING.md#local-checks) adds experimental
 [walking and reach](docs/language/SPIEL.md#walking-and-reach)

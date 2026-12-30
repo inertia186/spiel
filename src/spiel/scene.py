@@ -133,6 +133,11 @@ def compile_story(paths):
                          "leave must be immediate")
             line.require(not line.children or op in ("if", "unless", "choose", "else"),
                          "unexpected block")
+            if context == "background":
+                line.require(op not in ("choose", "give", "remove"),
+                             "background events cannot take input or change inventory")
+                line.require(op not in ("move", "show", "hide", "play") or line.words[1:2] != ["player"],
+                             "background events cannot control the player")
             if op in ("say", "move", "show", "hide", "play", "wait"):
                 line.require(len(line.words) > 1 and line.words[1] in placed, "missing placement")
                 if op in ("say", "move"):
@@ -248,8 +253,12 @@ def compile_story(paths):
             match trigger:
                 case ("enter" | "leave" as kind,):
                     data[kind] = handler(line, places, kind)
-                case ("event", event):
-                    events[event] = handler(line, places, "event")
+                case ("event", event, *mode):
+                    line.require(mode in ([], ["background"], ["cutscene"]), "invalid event mode")
+                    line.require(event not in events, "duplicate handler")
+                    background = mode == ["background"]
+                    pc = handler(line, places, "background" if background else "event")
+                    events[event] = [pc, 1] if background else [pc]
                 case ("use", item, "with", target, *extra) if item in items and target in places:
                     key = item + ":" + target
                     line.require(key not in data["uses"], "duplicate handler")
@@ -261,7 +270,7 @@ def compile_story(paths):
                 case _:
                     line.require(False, "unknown target or invalid trigger")
         room.require(timers.keys() == events.keys(), f"unpaired events {timers.keys() ^ events.keys()}")
-        data["timers"] = [[ticks, events[event]] for event, ticks in timers.items()]
+        data["timers"] = [[ticks, *events[event]] for event, ticks in timers.items()]
     shared = set.intersection(*({p[0] for p in r["places"]} for r in result["rooms"].values()))
     result["fallbacks"] = {verb: handler(line, shared) for verb, line in fallbacks.items()}
     result["verbs"] = [v for v in fallbacks if v != "use"]

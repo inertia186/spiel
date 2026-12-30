@@ -58,8 +58,8 @@ and the [kitchen](src/spiel/examples/ride/kitchen.spiel). Open it upstairs and t
 window stays open when you go back down.
 
 **The Station** uses the same engine for a [different story](src/spiel/examples/station/station.spiel).
-A train announcement can interrupt a conversation with the porter.
-When it ends, the player can pick up where they left off.
+The player can finish a conversation with the porter and collect a
+suitcase while an announcement plays overhead.
 
 [Try both demos](docs/engines/SPIELER.md#try-the-first-two-sketches) in Cartport's
 **SPIEL** section or run them in native PICO-8.

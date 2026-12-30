@@ -6,6 +6,7 @@ function enter_room(name)
  s.scene=story.rooms[name]
  s.stage={}
  s.timers={}
+ s.caption=nil
  s.target=nil
  s.stride=0
  s.left=false
@@ -15,7 +16,7 @@ function enter_room(name)
   s.stage[p[1]]={x=p[2],y=p[3],hidden=p[4]==1}
  end
  for t in all(s.scene.timers) do
-  add(s.timers,{period=t[1],left=t[1],pc=t[2]})
+  add(s.timers,{period=t[1],left=t[1],pc=t[2],background=t[3]})
  end
  s.task=s.scene.enter and {pc=s.scene.enter,entering=true}
 end
@@ -31,12 +32,12 @@ function condition(test)
  return s.frame[n]==test[3]
 end
 
--- at most one suspended handler, events cannot interrupt other events
+-- Only cutscenes suspend foreground handlers, one at a time.
 function dispatch()
  local t=s.task
  if t and (t.event or t.entering or t.dest or t.pages or t.move or t.waiting) then return end
  for timer in all(s.timers) do
-  if timer.due then
+  if timer.due and not timer.background then
    timer.due=false
    s.saved=t
    s.task={pc=timer.pc,event=timer}
@@ -45,15 +46,20 @@ function dispatch()
  end
 end
 
-function execute()
- while s.task do
-  local t=s.task
+function execute(t)
+ while t do
   if t.options or t.pages or t.waiting or t.move then return end
   local ins=story.code[t.pc]
   local op,a,b,c,d=ins[1],ins[2],ins[3],ins[4],ins[5]
   local p=s.stage[a]
+  -- A second speaker waits for the caption without blocking the room.
+  if op=="say" and t.background and s.caption then return end
   t.pc+=1
   if op=="stop" then
+   if t.background then
+    t.background.task=nil
+    return
+   end
    if t.dest then
     enter_room(t.dest)
    else
@@ -61,12 +67,14 @@ function execute()
     s.saved=nil
     dispatch()
    end
+   t=s.task
   elseif op=="go" then
    if s.scene.leave then
     t.dest=a
     t.pc=s.scene.leave
    else
     enter_room(a)
+    t=s.task
    end
   elseif op=="jump" then
    t.pc=a
@@ -96,6 +104,10 @@ function execute()
   elseif op=="move" then
    t.move={p=p,x=p.x,y=p.y,tx=b,ty=c,total=d,age=0}
   elseif op=="say" then
+   if t.background then
+    s.caption=t
+    t.age=0
+   end
    t.speaker=a
    t.pages=b
    t.page=1
@@ -123,7 +135,7 @@ function tick_world()
   timer.left-=1
   if timer.left==0 then
    timer.left=timer.period
-   if not t or t.event!=timer then timer.due=true end
+   if not timer.task and (not t or t.event!=timer) then timer.due=true end
   end
  end
 end
@@ -139,9 +151,14 @@ end
 
 function resume_task(t)
  if t.pages then
-  if not btnp(4) then return end
+  if t.background then
+   t.age+=1
+   if t.age<60+15*#t.pages[t.page] then return end
+   t.age=0
+  elseif not btnp(4) then return end
   t.page+=1
   if t.page<=#t.pages then return end
+  if t.background then s.caption=nil end
   t.pages=nil
   if not t.pc then s.task=nil return end
  elseif t.options then
@@ -161,8 +178,12 @@ function resume_task(t)
   if t.waiting.anim then return end
   t.waiting=nil
  end
- dispatch()
- execute()
+ if t.background then
+  execute(t)
+ else
+  dispatch()
+  execute(s.task)
+ end
 end
 
 -- derive the menu from the visible placements, in source order
@@ -205,6 +226,8 @@ function menu_refresh(dx,dy,changing_item)
  -- Walking uses left/right, so cycle target and verb together.
  if s.scene.walk then
   local nearest,best=1,128
+  local previous=s.target and s.actions[s.verb][1]
+  local keep=nil
   s.actions={}
   for p in all(s.scene.places) do
    local name=p[1]
@@ -212,6 +235,7 @@ function menu_refresh(dx,dy,changing_item)
     for a in all(menu_actions(name)) do
      a[3]=name
      add(s.actions,a)
+     if name==s.target and a[1]==previous then keep=#s.actions end
      local d=s.item and name=="player" and 127 or distance(name)
      if changing_item and name==s.target then d=-1 end
      if d<best then nearest=#s.actions best=d end
@@ -219,7 +243,8 @@ function menu_refresh(dx,dy,changing_item)
    end
   end
   if #s.actions==0 then s.target=nil return end
-  if changing_item or not s.target or dx!=0 then s.verb=nearest end
+  if changing_item or dx!=0 and s.actions[nearest][3]!=s.target then keep=nil end
+  s.verb=keep or nearest
   s.verb=cycle(s.verb,dy,#s.actions)
   s.target=s.actions[s.verb][3]
   s.targets=1
@@ -272,7 +297,7 @@ function input_action()
   else
    s.task={pages={{"that won't work."}},page=1,speaker="player"}
   end
-  execute()
+  execute(s.task)
  end
 end
 
@@ -280,7 +305,7 @@ function _init()
  s={flags={},bag={},taken={},frame={}}
  for name in pairs(story.entities) do s.frame[name]="idle" end
  enter_room(story.start)
- execute()
+ execute(s.task)
  menu_refresh(0,0)
 end
 
@@ -289,11 +314,21 @@ function _update()
  local before=s.task
  dispatch()
  if s.task!=before then
-  execute()
+  execute(s.task)
  elseif before then
   resume_task(before)
  else
   input_action()
+ end
+ -- Run room activity after input so it sees this tick's actions.
+ for timer in all(s.timers) do
+  if timer.task then
+   resume_task(timer.task)
+  elseif timer.background and timer.due then
+   timer.due=false
+   timer.task={pc=timer.pc,background=timer}
+   execute(timer.task)
+  end
  end
  if s.task then s.stride=0 else menu_refresh(0,0) end
 end
@@ -313,6 +348,15 @@ function panel(y)
 end
 
 function draw_controls()
+ local caption=s.caption
+ if caption then
+  local rows=caption.pages[caption.page]
+  local bottom=9+7*#rows
+  rectfill(0,0,127,bottom,1)
+  line(0,bottom,127,bottom,13)
+  print(label(caption.speaker),4,2,10)
+  for i,row in ipairs(rows) do print(row,4,2+i*7,7) end
+ end
  local t=s.task
  if t and t.pages then
   panel(92)

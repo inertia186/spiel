@@ -174,7 +174,8 @@ room riverbank
 One optional `walk from LEFT to RIGHT` line enables horizontal movement.
 Both endpoints are inclusive, in 0–120, with LEFT less than RIGHT. Start
 the player inside this interval. Each tick of left or right moves the
-visible player one pixel along the current row while no handler is busy.
+visible player one pixel along the current row while the controls are free.
+Background events leave them free.
 An optional player animation named `walk` loops while moving. Place the
 stairs sprite at the foot of the stairs where the player can reach it.
 
@@ -186,7 +187,8 @@ The same verb and target can have only one handler. An out-of-range
 handler also suppresses the fallback for that verb on that target.
 
 Walking suggests the nearest available target by that same distance,
-with placement order breaking ties. Up/down cycles through the available
+with placement order breaking ties. Keep the selected verb while the same
+target stays nearest and the verb remains in range. Up/down cycles through the available
 target and verb pairs. Rooms without `walk` keep separate target and verb
 controls.
 
@@ -225,7 +227,8 @@ trigger in its scope.
 | `on VERB TARGET [within N]` | The player picks an action for a visible placement in range. |
 | `on use ITEM with TARGET [within N]` | The player applies a carried item to a visible placement in range. |
 | `fallback VERB` | A requested action has no exact handler in this room. |
-| `on event EVENT` | The room's matching timer comes due. |
+| `on event EVENT background` | Run alongside the player's actions when the timer fires. |
+| `on event EVENT cutscene` | Take control at the next safe point. Plain `on event EVENT` has the same behavior. |
 
 Verbs such as `wave` or `climb` come from the author. Reserve `event`,
 `enter`, `leave` and `use` for their special forms. Offer a target's
@@ -252,7 +255,7 @@ actions and tests refer to game state and can use unplaced items.
 | `play NAME ANIMATION` | Start or replace an animation and continue immediately. |
 | `wait NAME` | Pause until that entity's animation finishes. Continue immediately if idle. |
 | `move ACTOR to X Y over N ticks` | Move in a straight line. Resume on arrival. |
-| `say ACTOR "TEXT"` | Show the speaker and wrapped text. Wait for acknowledgement of each page. |
+| `say ACTOR "TEXT"` | Show the speaker and wrapped text. Each page waits for Z in the foreground and advances automatically in the background. |
 | `choose` | Display the indented options and wait for one selection. |
 | `give ITEM` | Transfer the item to the player from its current location. A second grant never duplicates it. |
 | `remove ITEM` | Move a carried item offstage. If absent, do nothing. |
@@ -288,25 +291,41 @@ integers. Each timer first fires one full interval after entry completes,
 then repeats at that interval. Each event needs exactly one timer and
 one handler in its room.
 
-1. Advance animations, movement and timers. Record one pending occurrence
-   per event. Ignore a tick of a timer whose event is already pending
-   or running. The timer keeps its original cadence.
-2. Finish the current line of dialogue, move or animation wait before
-   interrupting. A choice can be suspended with its cursor intact. Run
-   immediate actions together until a wait, a choice or the handler ends.
-3. When idle, at a choice, or immediately after a line or wait finishes,
-   service pending events in timer declaration order before proceeding.
-   An event owns input until it returns. Events never interrupt each
-   other. Resume the suspended handler at its next instruction or
-   restore the choice. Never replay earlier actions or
-   reuse the button press that dismissed a line.
-4. On a room change, cancel all old timers and pending events. A
-   completed visit's instructions can never resume in the new room.
+Choose one mode per event. For example, the station uses this script.
 
-For example, the porter removes the ticket before saying "right. one
-brown suitcase." If the train arrives during that line, the announcement
-waits for the player to finish reading. When the announcer finishes,
-the next instruction is `give suitcase`.
+```text
+  every 300 ticks emit arrival
+
+  on event arrival background
+    say announcer "the 9 o'clock is on time."
+    say announcer "we don't know which day."
+```
+
+**Background.** Each timer can run one independent handler. A move,
+animation wait or caption pauses only that handler. Keep walking, use an
+item or select an answer while the event runs. Background handlers can
+test and set flags, stage other characters and show captions. They cannot
+use `choose`, `go`, `give` or `remove`, or move, show, hide or animate the
+player. Give each moving actor one script at a time.
+
+A background `say` displays the speaker and text at the top of the screen
+for 60 ticks plus 15 per row on each page. Other speakers wait for that
+caption to finish. Z always belongs to the foreground. The porter can
+hand over the suitcase while the second announcement line is still visible.
+
+**Cutscene.** Use `on event EVENT cutscene` for a performance that needs
+control. Existing `on event EVENT` scripts keep this behavior. A cutscene
+waits for the current line, movement or animation wait to finish. It can
+suspend a choice immediately. When it ends, resume the handler or restore
+the highlighted choice without reusing the dismissal press. Cutscenes
+run one at a time.
+
+**Tick order.** Advance animations and timers. Run the foreground,
+servicing due cutscenes in declaration order at safe points. Then advance
+background handlers in timer declaration order. A wave on the tick the
+boat reaches the window counts for that pass. Each timer keeps its cadence
+and ignores repeats while pending or running. Leaving a room cancels its
+timers, pending events, background handlers and caption.
 
 ## Writing a life
 
@@ -336,7 +355,8 @@ Each `life NAME` starts a fresh game. Give it a unique name other than
 - `wait N ticks` advances the game with all buttons released.
 - `expect FIELD VALUE` checks the last completed tick without advancing
   time. Try `room`, `target`, `verb`, `item`, `speaker`, `page`, `choice`
-  or `saved_choice`. Choice numbers start at 1.
+  or `saved_choice`. Use `ambient_speaker`, `ambient_page` and `ambient_age`
+  for the caption. Choice and page numbers start at 1.
 - `expect FIELD NAME VALUE` checks a named property. Use `frame` with
   a pose name, or `visible`, `has`, `taken` and `flag` with `true` or
   `false`. Flags used by the story start out false. An unknown name
@@ -356,8 +376,9 @@ unknown actions, invalid nesting and out-of-range values before writing.
 | Wave with the window shut | A reflection joke. The next boat passes without a reply. |
 | Open, wave twice before a boat, then let two boats pass | One reply on the first pass. The second passes quietly. |
 | Wave, leave before the boat arrives, return | The river view shows the open window. The kitchen starts a fresh timer with no greeting pending. |
-| Interrupt the porter's choice | Restore the highlighted option. The dismissal button does not select it. |
-| Interrupt after the porter takes the ticket | Resume with the suitcase grant. End with one suitcase and no ticket. |
+| Change the porter's highlighted choice as the PA starts | The cursor moves immediately and Z selects the reply. |
+| Give the porter a ticket during the announcement | Receive one suitcase and finish the conversation while the PA continues. |
+| Mark the announcement `cutscene` instead | Restore the choice after both lines. The dismissal press does not pick an answer. |
 
 Keep the compiled instruction encoding, art allocation and Lua integration
 open until we measure a cart. The first draft leaves out arbitrary Lua,

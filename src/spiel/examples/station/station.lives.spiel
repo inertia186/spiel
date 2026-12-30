@@ -2,14 +2,15 @@ life left_luggage
   tap z
   tap down
   expect choice 2
-  wait 296 ticks
-  expect speaker announcer
-  expect saved_choice 2
-  tap z
-  tap z
-  expect choice 2
+  wait 295 ticks
+  # Change the answer on the first tick of the announcement.
+  tap up
+  expect ambient_speaker announcer
+  expect choice 1
+  tap down
   tap z
   expect speaker porter
+  expect ambient_speaker announcer
   tap z
 
   tap right
@@ -18,16 +19,16 @@ life left_luggage
   expect has claim_ticket true
   tap x
   expect item claim_ticket
+  expect ambient_speaker announcer
   tap z
   expect has claim_ticket false
-  wait 284 ticks
+  wait 285 ticks
   expect speaker porter
-  tap z
-  expect speaker announcer
+  expect ambient_speaker announcer
   expect has suitcase false
-  tap z
   tap z
   expect speaker porter
   expect has suitcase true
   tap z
   expect verb talk
+  expect ambient_speaker announcer
