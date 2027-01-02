@@ -16,6 +16,8 @@ local holding=false
 function btn(i) return key==i or holding and i==5 end
 function btnp(i) return key==i end
 function tap(k)
+ -- Consecutive confirmations need a neutral tick between presses.
+ if k==4 and s.zheld then key=-1 _update() end
  key=k
  _update()
  key=-1
@@ -69,6 +71,21 @@ class SpielerTests(unittest.TestCase):
                         play(compact, 1, inputs, observed)
                         for tick, (expected, actual) in enumerate(zip(result["states"], observed, strict=True), 1):
                             self.assertEqual(expected, actual, f"compact {demo} {name} tick {tick}")
+
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
+    def test_trace_frame_on_both_builds(self):
+        inputs, _ = lives(EXAMPLES / "ride/ride.lives.spiel")["rail_wave"]
+        frames = []
+        for compact in (False, True):
+            states, steps = [], []
+            rows = play(cartridge("ride", compact=compact), 1, inputs[:455],
+                        states, steps=steps, capture=True)
+            self.assertEqual(states[-1]["flag.waved_back"], "true")
+            self.assertEqual(states[-1]["ambient_speaker"], "knight")
+            self.assertTrue(steps)
+            self.assertEqual(len(rows), 128)
+            frames.append(rows)
+        self.assertEqual(*frames)
 
     @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
     def test_compact_dialogue(self):
@@ -152,7 +169,12 @@ class SpielerTests(unittest.TestCase):
                 if location is None:
                     self.assertIn(instruction[0], ("jump", "stop"))
                     continue
-                where, text = location.split("  ", 1)
+                statement, _, call = location.partition("  via ")
+                if call:
+                    where, invocation = call.split("  ", 1)
+                    file, number = where.rsplit(":", 1)
+                    self.assertEqual((EXAMPLES / file).read_text().splitlines()[int(number)-1].strip(), invocation)
+                where, text = statement.split("  ", 1)
                 file, number = where.rsplit(":", 1)
                 self.assertEqual((EXAMPLES / file).read_text().splitlines()[int(number)-1].strip(), text)
                 self.assertEqual(instruction[0], text.split()[0])
@@ -226,6 +248,8 @@ class SpielerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             story = Path(tmp) / "broken.spiel"
             for before, after, reason in (
+                ('notice "you wave. watch the boats!"', 'notice "' + 'x' * 31 + '"', "exceeds 30"),
+                ("wait kid", 'notice "oops"', "requires a player action"),
                 ("show window open", "show window opne", "window.opne"),
                 ("on open window", "on wave window", "duplicate handler"),
                 ("with pie within 13", "with pie within 0", "1..120"),
@@ -301,6 +325,47 @@ class SpielerTests(unittest.TestCase):
             output = (result.stdout + result.stderr).decode(errors="replace")
             self.assertEqual(result.returncode, 0, output)
             self.assertIn("SPIELER PASS", output.splitlines(), output)
+
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
+    def test_boarding_signs(self):
+        self.native("ride", """
+-- The sign and the story must agree, whichever objective came first.
+for i=0,7 do
+ _init()
+ enter_room("riverbank",25,100)
+ s.flags.waved_back=i%2==1
+ s.flags.covered=i%4>=2
+ s.bag.photo=i>=4
+ local ready=boarding()
+ _draw()
+ assert((pget(25,78)==10)==ready,"arrow must mark the boat only when ready")
+ tap(4)
+ assert(s.room=="bend" and (s.flags.guest or false)==ready,"sign matches boarding")
+end
+""")
+
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
+    def test_held_confirm(self):
+        # The native stub deliberately reports btnp every tick of a hold.
+        self.native("ride", """
+ticks(106) tap(1) tap(4)
+key=1 ticks(38)
+key=4 ticks(20)
+assert(s.room=="kitchen" and s.target=="stairs" and s.timers[1].left==161,"holding climb must not descend")
+key=-1 ticks(1)
+key=4 ticks(20)
+assert(s.room=="riverbank","a second press descends once")
+""")
+        self.native("station", """
+key=4 ticks(20)
+assert(s.task and s.task.options and s.task.cursor==1,"let the player read the question")
+tap(3)
+key=4 ticks(20)
+assert(s.task and s.task.pages and s.task.pages[1][1]=="which way are you facing?","keep answer")
+key=-1 ticks(1)
+key=4 ticks(20)
+assert(not s.task,"finish without opening conversation again")
+""")
 
     @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
     def test_bend(self):
@@ -387,8 +452,15 @@ assert(s.task.pages[1][1]=="a perfect apple pie. bolted","examine pie")
 tap(4)
 key=0 ticks(7)
 assert(s.target=="window" and s.actions[s.verb][1]=="open","return to window")
+""")
+
+    @unittest.skipUnless(os.access(PICO8, os.X_OK), "native PICO-8 required")
+    def test_kitchen_wave(self):
+        self.native("ride", """
+enter_room("kitchen")
+key=1 ticks(24)
 option(3) confirm()
-assert(s.task.pages[1][1]=="all i can see is me waving.","closed")
+assert(not s.notice and s.task.pages[1][1]=="all i can see is me waving.","closed")
 tap(4)
 ticks(s.timers[1].left-1)
 assert(s.stage.kid.hidden,"early boat")
@@ -398,8 +470,11 @@ ticks(52)
 assert(not s.task and s.stage.kid.hidden and not s.flags.waved_back,"no reply")
 tap(4)
 assert(s.frame.window=="open","open")
-option(3) confirm() tap(4)
-assert(s.flags.wave_pending and s.stage.player.anim,"two waves")
+option(3) confirm()
+assert(s.notice.text=="you wave. watch the boats!" and s.notice.left==60,"instant feedback")
+ticks(5)
+option(3) confirm()
+assert(s.flags.wave_pending and s.stage.player.anim and s.notice.left==60,"second wave refreshes notice")
 ticks(s.timers[1].left+20)
 assert(s.stage.kid.x==48 and s.stage.kid.anim and not s.flags.wave_pending,"reply started")
 ticks(19)
@@ -715,7 +790,6 @@ room exit
 ticks(40)
 assert(s.timers[1].left==3,"wait for entry")
 tap(4) tap(4)
-ticks(1)
 assert(s.timers[1].left==1,"tick before whistle")
 ticks(10)
 assert(s.timers[1].due and s.task.speaker=="player","wait through dialogue")

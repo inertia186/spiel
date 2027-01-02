@@ -24,8 +24,11 @@ life last_boat
   expect picker true
   press x right
   expect item key
-  tap x z
+  # Releasing X while Z stays down must not dismiss the ending.
+  press x z
   expect picker false
+  expect speaker player
+  hold z 25 ticks
   expect absent item
   expect frame door open
   expect speaker player

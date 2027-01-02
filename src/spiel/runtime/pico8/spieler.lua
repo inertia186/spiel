@@ -7,6 +7,7 @@ function enter_room(name,x,y)
  s.stage={}
  s.timers={}
  s.caption=nil
+ s.notice=nil
  s.target=nil
  s.stride=0
  s.left=false
@@ -105,6 +106,8 @@ function execute(t)
    if p.anim then t.waiting=p end
   elseif op=="move" then
    t.move={p=p,x=p.x,y=p.y,tx=b,ty=c,total=d,age=0}
+  elseif op=="notice" then
+   s.notice={text=a,left=60}
   elseif op=="say" then
    if t.background then
     s.caption=t
@@ -121,6 +124,10 @@ function execute(t)
 end
 
 function tick_world()
+ if s.notice then
+  s.notice.left-=1
+  if s.notice.left==0 then s.notice=nil end
+ end
  local t=s.task
  for _,obj in pairs(s.stage) do
   if obj.anim then
@@ -159,7 +166,7 @@ function resume_task(t)
    t.age+=1
    if t.age<60+15*#t.pages[t.page] then return end
    t.age=0
-  elseif not btnp(4) then return end
+  elseif not s.confirm then return end
   t.page+=1
   if t.page<=#t.pages then return end
   if t.background then s.caption=nil end
@@ -167,7 +174,7 @@ function resume_task(t)
   if not t.pc then s.task=nil return end
  elseif t.options then
   t.cursor=cycle(t.cursor,axis(2,3),#t.options)
-  if not btnp(4) then return end
+  if not s.confirm then return end
   t.pc=t.options[t.cursor][2]
   t.options=nil
  elseif t.move then
@@ -322,7 +329,8 @@ function input_action()
   s.stride=dx!=0 and s.stride+1 or 0
  end
  menu_refresh(dx,dy,step!=0)
- if s.target and btnp(4) then
+ if s.target and s.confirm then
+  s.notice=nil
   local pc=s.actions[s.verb][2]
   if s.picker then close_menu() end
   if pc then
@@ -343,6 +351,9 @@ function _init()
 end
 
 function _update()
+ -- A single press may cross a room boundary or reveal a new choice.
+ s.confirm=btn(4) and not s.zheld
+ s.zheld=btn(4)
  tick_world()
  local before=s.task
  dispatch()
@@ -384,13 +395,21 @@ end
 
 function draw_controls()
  local caption=s.caption
+ local y=0
  if caption then
   local rows=caption.pages[caption.page]
   local bottom=9+7*#rows
+  y=bottom+1
   rectfill(0,0,127,bottom,1)
   line(0,bottom,127,bottom,13)
   print(label(caption.speaker),4,2,10)
   for i,row in ipairs(rows) do print(row,4,2+i*7,7) end
+ end
+ if s.notice then
+  local text=s.notice.text
+  local x=64-#text*2
+  rectfill(x-4,y,131-x,y+8,3)
+  print(text,x,y+2,7)
  end
  local t=s.task
  if t and t.pages then

@@ -38,8 +38,10 @@ def main():
                        ("check", "compile without writing"), ("build", "write a standalone cart"),
                        ("run", "play a temporary build in native PICO-8")):
         sub = commands.add_parser(name, help=desc)
-        sub.add_argument("source", nargs="+", help="ride, station, lamp or ordered .spiel files")
+        sub.add_argument("source", nargs="+", help=", ".join(DEMOS) + " or ordered .spiel files")
         if name == "budget":
+            sub.add_argument("--replay", action="store_true",
+                             help="measure a one-tick Monkey Lives cart with trace and frame capture")
             sub.add_argument("--native", action="store_true", help="also measure tokens and compressed bytes in PICO-8")
         else:
             sub.add_argument("--compact", action="store_true", help="trade startup work for fewer Lua tokens")
@@ -58,7 +60,7 @@ def main():
             lives.run(args, test)
             return
         if args.command == "budget":
-            budget.report(lambda compact: compile_game(args, compact=compact), args.native)
+            budget.report(lambda compact: compile_game(args, compact=compact), args.native, replay=args.replay)
             return
         cart = compile_game(args, compact=args.compact)
         if args.command == "check":

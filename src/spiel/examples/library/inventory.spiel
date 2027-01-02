@@ -1,0 +1,8 @@
+# A game supplies the words for each item.
+define collect item
+  give it
+  notice pickup of it
+
+define deliver item
+  remove it
+  notice delivery of it

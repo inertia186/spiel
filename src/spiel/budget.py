@@ -4,7 +4,7 @@ import re
 import subprocess
 from tempfile import TemporaryDirectory
 
-from .lives import PICO8
+from .lives import PICO8, replay_cart
 
 
 def compressed_size(script):
@@ -38,6 +38,9 @@ def native_sizes(cart):
             raise RuntimeError("PICO-8 did not report a usable token count")
         tokens = int(match[1]) - 3 * padding
 
+        if tokens > 8192:
+            return tokens, None
+
         # Native HTML export requires a label. Never modify the source template.
         if "\n__label__\n" not in cart:
             cart = cart.rstrip() + "\n__label__\n" + ("1" * 128 + "\n") * 128
@@ -53,15 +56,20 @@ def native_sizes(cart):
         return tokens, compressed_size(js.read_text(encoding="utf-8"))
 
 
-def report(build, native):
+def report(build, native, *, replay=False):
+    if replay:
+        print("Monkey Lives with trace and frame capture, 1 tick. Each extra tick adds 2 Lua characters.")
     print("Build      Lua characters" + ("      Tokens        Free    Compressed bytes" if native else ""))
     for compact, label in ((False, "regular"), (True, "compact")):
         cart = build(compact)
+        if replay:
+            cart = replay_cart(cart, 1, [0], capture=True, trace=True)
         source = cart.split("__lua__\n", 1)[1].split("\n__gfx__\n", 1)[0]
         line = f"{label:<10} {len(source):5} / 65535"
         if native:
             used, size = native_sizes(cart)
-            line += f"    {used:5} / 8192  {8192-used:6}    {size:6}"
+            line += f"    {used:5} / 8192  {8192-used:6}    "
+            line += f"{size:6}" if size is not None else "over token limit"
         print(line, flush=True)
     if not native:
         print("Add --native to measure tokens and compressed bytes in PICO-8.")

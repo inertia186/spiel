@@ -20,8 +20,14 @@ his invitation. Both routes leave the wrench available for the pie.
 
 Hold X and select an item with Left/Right in each demo. Up/Down should
 change the action without moving the player. Release X to cancel or
-press Z while holding X to confirm. At the bridge, check that Return
-works on every row at the left edge.
+press Z while holding X to confirm. Hold Z after climbing to check
+that the player stays upstairs. Hold Z when talking to the porter and
+check that the game leaves the question open. At the bridge, check that Return
+works on every row at the left edge. Check that the dock sign adds
+**Board now** when the second requirement is met. On the riverbank
+a yellow arrow should mark the boat until you collect the ride photo.
+The kitchen should distinguish **Wave sent** from **2 rows saved** and
+point back to the stairs when the boat is ready.
 
 Walk down to the bridge rail. Hold an item selected while the knight
 speaks. Release X, wave to a passing boat and reserve

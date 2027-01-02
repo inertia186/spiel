@@ -11,6 +11,7 @@ DEMOS = {
     "ride": ["ride/riverbank.spiel", "ride/kitchen.spiel", "ride/bridge.spiel"],
     "station": ["station/station.spiel"],
     "lamp": ["lamp/lamp.spiel"],
+    "moonpost": ["moonpost/moonpost.spiel"],
 }
 ENGINE = ROOT / "runtime/pico8/spieler.lua"
 TOKEN = re.compile(r'(?:[a-z][a-z0-9_]*|[0-9]+|"(?:[^"\\]|\\["\\])*")(?= |#|$)')
@@ -70,10 +71,58 @@ def parse(paths):
     return lines
 
 
-def entity(node, sprite, size):
+def declarations(paths):
+    """Imports refer only to bundled SPIEL. Never search beside a story."""
+    imported = set()
+    for line in parse(paths):
+        if line.words[0] != "import":
+            yield line
+            continue
+        line.require(line.words == ["import", "inventory"] and not line.children,
+                     "expected import inventory")
+        name = line.words[1]
+        line.require(name not in imported, "duplicate import")
+        imported.add(name)
+        yield from parse([EXAMPLES / "library" / f"{name}.spiel"])
+
+
+def check_definition(line):
+    line.require(line.children, "expected an item definition body")
+    for step in line.children:
+        step.require(not step.children, "unexpected block")
+        match step.words:
+            case ["give" | "remove", "it"]:
+                pass
+            case ["notice", key, "of", "it"] | ["say", "player", key, "of", "it"]:
+                step.name(key)
+            case _:
+                step.require(False, "expected give/remove it or notice/say player PROPERTY of it")
+
+
+def bind(step, call, properties):
+    """Resolve the item and its text without substituting in names or strings."""
+    item = call.words[2]
+    if step.words[0] in ("give", "remove"):
+        words = [step.words[0], item]
+    else:
+        key = step.words[-3]
+        call.require(key in properties[item], f"item {item} needs property {key} for {step.where}")
+        words = [*step.words[:-3], properties[item][key]]
+    return Line(f"{step.where} via {call.where}", words)
+
+
+def entity(node, sprite, size, properties):
     frames = {"idle": node.number(sprite, 255, 0)}
     animations = {}
     for line in node.children:
+        if line.words[0] == "property":
+            line.require(node.words[0] == "item" and len(line.words) == 3 and not line.children,
+                         "expected property NAME TEXT on an item")
+            key = line.name(line.words[1])
+            line.require(key not in properties, f"duplicate property {key}")
+            line.text(line.words[2])
+            properties[key] = line.words[2]
+            continue
         line.require(not line.children and len(line.words) >= 2, "invalid sprite declaration")
         name = line.name(line.words[1])
         line.require(name not in frames and name not in animations, f"duplicate pose {name}")
@@ -104,9 +153,14 @@ def _inside(bounds, position):
 def compile_story(paths, *, source_map=None):
     """Resolve declarations first. Handler addresses are one-based Lua indices."""
     rooms, kinds, entities, flags, fallbacks = {}, {}, {}, set(), {}
+    definitions, properties = {}, {}
     start = None
-    for line in parse(paths):
+    for line in declarations(paths):
         match line.words:
+            case ["define", name, "item"]:
+                line.require(name not in definitions, f"duplicate definition {name}")
+                check_definition(line)
+                definitions[line.name(name)] = line
             case ["start", name]:
                 line.require(not start and not line.children, "expected one start")
                 start = line
@@ -117,7 +171,8 @@ def compile_story(paths, *, source_map=None):
                 line.require(name not in kinds, "duplicate entity")
                 line.require(len(name) <= 12, "entity label exceeds 12 characters")
                 kinds[line.name(name)] = kind
-                entities[name] = entity(line, sprite, size)
+                properties[name] = {}
+                entities[name] = entity(line, sprite, size, properties[name])
             case ["room", name]:
                 line.require(name not in rooms and line.children, "empty or duplicate room")
                 rooms[line.name(name)] = line
@@ -139,15 +194,28 @@ def compile_story(paths, *, source_map=None):
     placed_items = set()
     result = {"start": first, "entities": entities, "items": items, "rooms": {}, "code": code}
 
-    def block(parent, placed, context):
+    def block(parent, placed, context, call=None):
         parent.require(parent.children, "expected an indented block")
         previous = None
-        for line in parent.children:
+        for authored in parent.children:
+            line = bind(authored, call, properties) if call else authored
             op = line.words[0]
+            if op == "do":
+                line.require(len(line.words) == 3 and not line.children, "expected do NAME ITEM")
+                _, name, item = line.words
+                line.require(name in definitions, f"unknown definition {name}")
+                line.require(item in items, f"expected item, got {item}")
+                block(definitions[name], placed, context, line)
+                previous = op
+                continue
             if source_map is not None and op != "else":
                 # Save authored instructions, omitting compiler jumps and implicit stops.
-                where = line.where.removeprefix(str(EXAMPLES) + "/")
-                source_map[str(len(code) + 1)] = f"{where}  {' '.join(line.words)}"
+                where = authored.where.removeprefix(str(EXAMPLES) + "/")
+                statement = f"{where}  {' '.join(authored.words)}"
+                if call:
+                    caller = call.where.removeprefix(str(EXAMPLES) + "/")
+                    statement += f"  via {caller}  {' '.join(call.words)}"
+                source_map[str(len(code) + 1)] = statement
             line.require(context != "leave" or op in ("set", "clear", "if", "unless", "stop"),
                          "leave must be immediate")
             line.require(not line.children or op in ("if", "unless", "choose", "else"),
@@ -201,6 +269,11 @@ def compile_story(paths, *, source_map=None):
                         code.append(jumps[-1])
                     for jump in jumps:
                         jump.append(len(code) + 1)
+                case ["notice", text]:
+                    line.require(context == "action", "notice requires a player action")
+                    message = line.text(text)
+                    line.require(len(message) <= 30, "notice exceeds 30 characters")
+                    code.append([op, message])
                 case ["say", who, text]:
                     rows = textwrap.wrap(line.text(text), 29, break_on_hyphens=False)
                     code.append([op, who, [rows[i:i+3] for i in range(0, len(rows), 3)]])
@@ -316,10 +389,22 @@ def compile_story(paths, *, source_map=None):
     return result
 
 
+# Bare field syntax saves one token per key. Keep arbitrary author names
+# (including Lua keywords) and combined item:target keys quoted.
+LUA_FIELDS = frozenset("""
+    start entities items rooms code fallbacks verbs frames animations idle walk
+    w h places timers actions uses enter leave
+""".split())
+
+
 def lua(value):
     """Only emit literal data. Story names and text never become Lua expressions."""
     if isinstance(value, dict):
-        return "{" + ",\n".join(f"[{lua(k)}]={lua(v)}" for k, v in value.items()) + "}"
+        fields = []
+        for key, item in value.items():
+            name = key if key in LUA_FIELDS else f"[{lua(key)}]"
+            fields.append(f"{name}={lua(item)}")
+        return "{" + ",\n".join(fields) + "}"
     if isinstance(value, list):
         sep = ",\n" if value and isinstance(value[0], list) else ","
         return "{" + sep.join(map(lua, value)) + "}"

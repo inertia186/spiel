@@ -84,6 +84,7 @@ When you need more Lua tokens, try `--compact` in the development checkout.
 
 ```sh
 spiel budget ride --native
+spiel budget ride --replay --native
 spiel build ride -o build/ride.p8
 spiel build ride --compact -o build/river.p8
 spiel run ride --compact
@@ -98,6 +99,14 @@ token-limit diagnostic on a padded cart supplies the token count after
 subtracting the known padding. A separate HTML export supplies the PXA
 compressed code size. An unlabeled template gets a temporary label.
 The command leaves both the game and the build directory alone.
+
+To check whether a story leaves room for tests, add `--replay`. The
+measurement includes the Monkey Lives driver, instruction tracing and
+frame capture in the same temporary cartridge. It uses seed 1 and one
+idle tick. Longer tapes occupy the same number of tokens, adding two
+source characters per extra tick. Compressed size varies with the tape.
+If a build exceeds 8,192 tokens, the native report shows the shortfall
+and skips that export. Check the compact row before adding more code.
 
 You can use the same `--compact` option for `check`, `build` or `run` with your
 own source files. In Python, pass `compact=True` to `assemble` or

@@ -1,9 +1,11 @@
+import inventory
 start station
 
 actor player sprite 1
 actor porter sprite 2
 actor announcer sprite 3
 item claim_ticket sprite 4
+  property pickup "picked up the claim ticket."
 item suitcase sprite 5
 
 fallback use
@@ -21,7 +23,7 @@ room station
     say announcer "we don't know which day."
 
   on take claim_ticket
-    give claim_ticket
+    do collect claim_ticket
 
   on talk porter
     choose

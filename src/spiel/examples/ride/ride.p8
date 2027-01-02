@@ -138,6 +138,11 @@ function bend()
  line(22,89,52,89,9)
 end
 
+-- Mirror the boarding rule only for the signs. The story admits guests.
+function boarding()
+ return s.flags.covered and s.flags.waved_back and not s.bag.photo
+end
+
 function bank()
  rectfill(0,30,127,70,13)
  rectfill(0,44,127,70,14)
@@ -218,6 +223,13 @@ function bank()
  line(4,101,4,87,0)
  lamp(4,87)
  ferry(26,87)
+ if boarding() then
+  rectfill(13,65,37,73,1)
+  print("board",16,67,10)
+  line(25,74,25,78,10)
+  line(23,76,25,78,10)
+  line(25,78,27,76,10)
+ end
  line(31,91,26,99,15)
  line(109,86,109,107,4)
  rectfill(88,84,123,94,0)
@@ -261,6 +273,9 @@ function kitchen()
  water(66)
  steps(-7,99,16)
  line(0,68,127,68,13)
+ if boarding() then print("< stairs to dock",2,59,11) end
+ if s.flags.waved_back and not s.bag.photo then print("2 rows saved",78,59,10)
+ elseif s.flags.wave_pending then print("wave sent",90,59,7) end
  local kid=s.stage.kid
  if not kid.hidden then
   ferry(kid.x,87)
@@ -307,16 +322,18 @@ function high_bridge()
   rectfill(i,52,i+7,65,4)
   lamp(i+3,50)
  end
- rectfill(1,81,27,89,1)
- print("< dock",3,83,11)
+ rectfill(1,81,boarding() and 70 or 27,88,1)
+ print(boarding() and "< dock  board now" or "< dock",3,83,11)
  line(0,25,43,38,0)
  for x=0,40,8 do lamp(x,30+x*0.3) end
  if visible("kid") then
   clip(34,86,59,23)
   ferry(s.stage.kid.x,96)
   clip()
-  if s.flags.waved_back then print("2 seats",50,105,10)
-  else print("wave at rail",40,105,6) end
+  if not s.bag.photo then
+   if s.flags.waved_back then print("2 rows",52,105,10)
+   else print("wave at rail",40,105,6) end
+  end
  else
   print("boat in "..ceil(s.timers[1].left/30).."s",44,95,6)
  end

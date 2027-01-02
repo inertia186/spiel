@@ -40,7 +40,16 @@ finding a hidden key and editing the ending.
 | [The Ride](src/spiel/examples/ride) | `spiel run ride` | A child waves back from a passing boat. |
 | [The Station](src/spiel/examples/station) | `spiel run station` | Talk to the porter while the station announcements play. |
 
-In the [development checkout](CONTRIBUTING.md#local-checks), The Ride
+In the [development checkout](CONTRIBUTING.md#local-checks), try
+**[Moonpost](src/spiel/examples/moonpost)** with `spiel run moonpost`.
+Deliver two letters to neighbors who work opposite shifts. Walk with
+Left/Right and use Z to pick up a letter or talk. To hand over a letter,
+stand near the recipient, hold X, select the letter with Left/Right and
+press Z. Either delivery order works. Try `spiel example moonpost post`
+to edit a copy. The Station and Moonpost share the
+[inventory vocabulary](docs/language/SPIEL.md#reusable-item-actions).
+
+In this checkout, The Ride
 starts aboard a moving boat. Use **Left/Right** to look at the window
 or talk to the kid, then **Z** to act. When the boat stops, select
 **Dock** and press **Z** to step ashore. Now the arrows
@@ -59,6 +68,9 @@ Walk past the stairs to the bridge. Here the four arrows let you walk
 up to the performers or down to the rail. Follow the dock sign left
 and press **Z** at **Return** to get back to the riverbank.
 Someone up here has been waiting thirty years to see the end of the ride.
+Watch for **Wave sent** in the kitchen. **2 rows saved** means the child
+answered. When the dragon can leave, the bridge sign says **Board now**
+and a yellow arrow marks the boat on the riverbank.
 See if you can get him aboard.
 The [walkthrough](docs/engines/SPIELER.md#two-rows) includes spoilers.
 The released 0.1.0 package starts on the bank and uses target selection
@@ -79,7 +91,8 @@ Try `--life hollow_arch` for a second solution or `--life rail_wave` to
 wave from the bridge instead of the kitchen window. Run
 `spiel budget ride --native` to compare both build formats. Use
 `spiel build ride --compact` to [spend fewer Lua tokens](docs/compiler/PRECOMPILER.md#compact-stories)
-on a larger adventure. The default build keeps the story readable in the
+on a larger adventure. Run `spiel budget ride --replay --native` to
+include tracing and screenshots. The default build keeps the story readable in the
 generated Lua.
 
 Run `spiel test --demo station` to record a scripted playthrough and a

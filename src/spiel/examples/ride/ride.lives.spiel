@@ -64,7 +64,14 @@ life wave_back
   expect picker false
   expect verb open
   expect flag wave_pending true
-  wait 123 ticks
+  expect notice_left 59
+  expect absent speaker
+  wait 58 ticks
+  expect notice_left 1
+  wait 1 ticks
+  expect absent notice_left
+  expect flag wave_pending true
+  wait 64 ticks
   expect visible kid true
   expect flag waved_back false
   wait 40 ticks
@@ -77,13 +84,16 @@ life wave_back
   press x down
   press x z
   expect flag wave_pending true
+  expect notice_left 60
   hold left 24 ticks
+  expect notice_left 35
   expect target stairs
   expect verb descend
   tap z
   expect room riverbank
   expect target stairs
   expect frame window open
+  expect absent notice_left
   expect flag wave_pending false
   expect flag waved_back true
 

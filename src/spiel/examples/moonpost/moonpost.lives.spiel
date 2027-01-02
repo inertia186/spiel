@@ -1,0 +1,61 @@
+life early_shift
+  tap z
+  expect has sunrise true
+  expect notice_left 59
+  hold right 24 ticks
+  expect target sunset
+  tap z
+  expect has sunset true
+  hold left 52 ticks
+  expect target lark
+  tap z
+  expect speaker lark
+  tap z
+  press x left
+  expect item sunset
+  tap x z
+  expect speaker lark
+  expect has sunset true
+  tap z
+  press x right
+  expect item sunrise
+  tap x z
+  expect flag early true
+  expect has sunrise false
+  expect notice_left 59
+  hold right 80 ticks
+  expect target bat
+  press x right
+  expect item sunset
+  tap x z
+  expect room tea
+  expect flag late true
+  expect has sunset false
+  expect absent notice_left
+  expect speaker lark
+  tap z
+  expect speaker bat
+  tap z
+  expect verb talk
+
+life night_shift
+  hold right 24 ticks
+  tap z
+  hold right 28 ticks
+  press x right
+  wait 1 ticks
+  expect picker false
+  expect has sunset true
+  press x right
+  tap x z
+  expect flag late true
+  expect has sunset false
+  hold left 52 ticks
+  tap z
+  expect has sunrise true
+  hold left 28 ticks
+  press x right
+  tap x z
+  expect room tea
+  expect flag early true
+  expect speaker lark

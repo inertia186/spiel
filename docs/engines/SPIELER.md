@@ -31,7 +31,9 @@ spiel run station
 While the yellow arrow points into the scene, walk with the arrows or
 use **Left/Right** to select a target in rooms without walking. Press
 **Z** for the suggested action. In dialogue, use **Up/Down** to pick a
-reply and **Z** to answer or advance.
+reply and **Z** to answer or advance. Each press of **Z** acts once.
+Release it before advancing again, even if the action opened a choice
+or took you to a different room.
 
 When **Hold X Menu** appears, hold **X** to bring the cursor into the
 options panel. Keep holding **X** as you use **Up/Down** to choose an
@@ -46,7 +48,8 @@ Let go of **X** without confirming to return empty-handed to the scene.
   Press **Z** to go upstairs.
   Walk right from the landing until **Window** appears. Hold **X** and use
   **Up/Down** to choose an action. Wave through the closed window, then open it and
-  wave again. After the child replies, walk farther right to examine
+  wave again. “You wave. Watch the boats!” confirms the gesture.
+  You can keep moving. After the child replies, walk farther right to examine
   the pie. Walk left to the stairs and press **Z** to descend. Follow
   the clue to find a tool and take it upstairs. At the pie, hold **X**,
   press **Right** to pick the wrench and **Z** to use it. At the open

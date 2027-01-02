@@ -9,7 +9,7 @@ during play.
 
 The first implementation has two build paths. The [table packer](../../src/spiel/pack.py)
 handles Feynjong and Oscillarium. The [scene compiler](../../src/spiel/scene.py)
-builds the ride and station examples. Combining both kinds of statement
+builds the playable examples. Combining both kinds of statement
 in one source file is still a proposal.
 
 The current sketch uses lowercase printable ASCII for dialogue, wraps
@@ -30,6 +30,8 @@ fixed sprite slots in each demo's template.
   child and see the open window from the river.
 - [Station](../../src/spiel/examples/station/station.spiel) is a separate game. An announcement
   runs alongside a conversation or a luggage exchange.
+- [Moonpost](../../src/spiel/examples/moonpost/moonpost.spiel) uses the
+  same `collect` definition as The Station for two letters.
 
 Here is the entire wave interaction from the player's side.
 
@@ -40,11 +42,13 @@ Here is the entire wave interaction from the player's side.
       stop
     play player wave
     set wave_pending
+    notice "you wave. watch the boats!"
 ```
 
 Only the `idle` frame is closed. The player can wave through both
 `open` and `with_pie`. The flag remembers that a passenger still owes
-us a wave.
+us a wave. The notice acknowledges your wave on that very tick.
+Only the child waving back counts as a reply.
 
 ## Reading a source file
 
@@ -72,8 +76,9 @@ together.
 
 | Where | Allowed statements |
 | --- | --- |
-| Top level | `pack`, `start`, `flag`, `actor`, `object`, `item`, `room`, `fallback` |
-| Inside an actor, object or item | `frame`, `animation` |
+| Top level | `import`, `define`, `pack`, `start`, `flag`, `actor`, `object`, `item`, `room`, `fallback` |
+| Inside an actor, object or item | `frame`, `animation`, and `property` on items only |
+| Inside an item definition | [Item instructions](#reusable-item-actions) |
 | Inside a room | `place`, `walk`, `every`, `after`, `on` |
 | Inside a handler, branch or option | [Actions](#writing-actions), including nested branches and choices |
 | Inside `choose` | `option` only |
@@ -165,6 +170,54 @@ drawn or selected there, even after `show`. A carried or removed item
 stays absent from its original room on a return visit. Starting a new
 game resets all state.
 
+## Reusable item actions
+
+**Experimental in the development checkout.** The Station and Moonpost
+both put an item in the bag and acknowledge the pickup. Each item supplies
+its own wording. Here are the relevant lines for one letter.
+
+```text
+import inventory
+
+item sunrise sprite 5
+  property pickup "sunrise letter in your bag."
+  property delivery "the lark breaks the seal."
+
+room hill
+  place player at 48 82
+  place sunrise at 48 69
+  place lark at 12 76
+  on take sunrise within 13
+    do collect sunrise
+  on use sunrise with lark within 13
+    do deliver sunrise
+```
+
+The [inventory library](../../src/spiel/examples/library/inventory.spiel)
+is a bundled SPIEL file. Import it once at top level. `collect` expands to
+`give` and a pickup notice. `deliver` expands to `remove` and a delivery
+notice. Only the properties read by each call are required. A notice
+still has to fit on one line. Use a normal handler to decide who can
+receive the item and when.
+
+Write your own definitions in the story or another explicitly listed
+source file. For instance, give each item a `property description "a wax seal."`
+using lowercase ASCII text. Then call `do describe sunrise` in a handler.
+
+```text
+define describe item
+  say player description of it
+```
+
+The body of `define NAME item` is a nonempty list of `give it`, `remove it`,
+`notice PROPERTY of it` or `say player PROPERTY of it`. Here `it` always
+means the named item passed to `do`. Properties are fixed text. Definitions
+can appear after calls. Duplicate names are errors. Calls inherit the
+handler's restrictions, including background inventory rules. The compiler
+resolves each call before writing the cart. A source trace shows the
+definition and the calling line. See the
+[design trade-offs](../decisions/0008-item-vocabulary.md).
+
 ## Walking and reach
 
 This 0.2 experiment uses the dock and kitchen in The Ride.
@@ -209,7 +262,9 @@ handler also suppresses the fallback for that verb on that target.
 
 Walking suggests the nearest available target by that same distance,
 with placement order breaking ties. In a room without `walk`, Left/Right
-selects a target. **Z** performs the action shown beside it.
+selects a target. **Z** performs the action shown beside it. Holding Z
+through a room change, dialogue page or menu confirmation cannot trigger
+the next action. Release Z and press it again.
 
 Hold **X** when the menu prompt appears. The yellow cursor moves from
 the scene to the options panel. Up/Down cycles through target and verb
@@ -284,11 +339,19 @@ actions and tests refer to game state and can use unplaced items.
 | `wait NAME` | Pause until that entity's animation finishes. Continue immediately if idle. |
 | `move ACTOR_OR_OBJECT to X Y over N ticks` | Move in a straight line. Resume on arrival. |
 | `say ACTOR "TEXT"` | Show the speaker and wrapped text. Each page waits for Z in the foreground and advances automatically in the background. |
+| `notice "TEXT"` | Acknowledge a player action immediately in one line of up to 30 characters. Continue without waiting for input. |
 | `choose` | Display the indented options and wait for one selection. |
+| `do NAME ITEM` | Expand an [item definition](#reusable-item-actions) in this handler. |
 | `give ITEM` | Transfer the item to the player from its current location. A second grant never duplicates it. |
 | `remove ITEM` | Move a carried item offstage. If absent, do nothing. |
 | `go ROOM [at X Y]` | Run leave cleanup and enter the destination. Optional coordinates override the player's position for this visit, before entry handlers run. |
 | `stop` | Return from the entire handler, even inside a branch. |
+
+Use `notice` in a player action or fallback. The newest notice replaces
+the previous one. It lasts 60 ticks including the tick it appears on.
+Walking and opening the menu leave it visible. Taking another action or
+entering another room clears it. It appears below any background caption
+and never competes for the speaker or the Z button.
 
 A test is exactly one of `FLAG`, `NAME is FRAME` or `has ITEM`. Nest
 branches for multiple conditions. A playing animation does not affect
@@ -428,6 +491,8 @@ Each `life NAME` starts a fresh game. Give it a unique name other than
   or `saved_choice`. Use `ambient_speaker`, `ambient_page` and `ambient_age`
   for the caption. Choice and page numbers start at 1. Use
   `expect picker true` to check that options are open in any room.
+  `expect notice_left 60` checks the first tick of an action notice.
+  After a `tap`, its release tick has already reduced that count to 59.
 - `expect FIELD NAME VALUE` checks a named property. Use `frame` with
   a pose name, or `visible`, `has`, `taken` and `flag` with `true` or
   `false`. Flags used by the story start out false. An unknown name
@@ -436,7 +501,7 @@ Each `life NAME` starts a fresh game. Give it a unique name other than
   of integer pixel coordinates from 0 through 120. Hidden entities
   retain their position. Check `visible` separately when it matters.
 - `expect absent FIELD` checks for an empty `target`, `verb`, `item`,
-  `speaker`, `choice`, `saved_choice` or `ambient_speaker`. The compiler
+  `speaker`, `choice`, `saved_choice`, `notice_left` or `ambient_speaker`. The compiler
   rejects other field names so a spelling mistake cannot pass the test.
 
 In [the bridge life](../../src/spiel/examples/ride/ride.lives.spiel)

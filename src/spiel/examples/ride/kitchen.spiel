@@ -34,6 +34,7 @@ room kitchen
       stop
     play player wave
     set wave_pending
+    notice "you wave. watch the boats!"
 
   on event boat_passes background
     show kid idle at 8 80

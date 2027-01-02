@@ -17,15 +17,18 @@ life left_luggage
   expect target claim_ticket
   tap z
   expect has claim_ticket true
+  expect notice_left 59
   press x
   expect picker true
   press x right
   expect item claim_ticket
+  expect notice_left 57
   expect ambient_speaker announcer
   tap x z
   expect picker false
   expect absent item
   expect has claim_ticket false
+  expect absent notice_left
   wait 285 ticks
   expect speaker porter
   expect ambient_speaker announcer

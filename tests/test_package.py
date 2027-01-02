@@ -8,16 +8,17 @@ import unittest
 
 import spiel
 from spiel.budget import compressed_size
-from spiel.lives import lives
-from spiel.scene import EXAMPLES, DEMOS
+from spiel.lives import lives, replay_cart
+from spiel.scene import EXAMPLES, DEMOS, lua
 
 
 class PackageTests(unittest.TestCase):
     def test_compiled_cartridges(self):
         expected = {
-            "ride": "ce84ab372cd0542f34798af834a27d0baa0877a3dd5ea6846c880532d55c548e",
-            "station": "adf51976bac0797cb9198a0dd55bb00a8167df86ea00d1c391fc4fbc1749de88",
-            "lamp": "c3e7f2b2d55f6b31e19d94a3413abb17d34365b4399708e658693f0568464178",
+            "moonpost": "f0c0575e9069cd2d0ca5a65f57997af4388d8f7166d43384795abd3c7441735f",
+            "ride": "0ea59e846a0ee2f88a136a9efaa71ec84b4283b745c4277fb026219614818274",
+            "station": "f418ba7c678777bd7a9f6fe9ba31c37d47beec27f182d243fab0ffa3dfb98de2",
+            "lamp": "8d6ff9adae94b5320fb0fd47895287d48326f819c4ff255c7c614792dd1955ab",
         }
         for name, digest in expected.items():
             self.assertEqual(hashlib.sha256(spiel.cartridge(name).encode()).hexdigest(), digest)
@@ -47,6 +48,14 @@ class PackageTests(unittest.TestCase):
             self.assertEqual((Path(tmp) / "build/compact.p8").read_text(), compact)
             self.assertNotEqual(compact, spiel.cartridge("ride"))
             report = cli("budget", "ride")
+            replay = cli("budget", "ride", "--replay")
+            self.assertIn("trace and frame capture", replay)
+            for game in (compact, spiel.cartridge("ride")):
+                instrumented = replay_cart(game, 1, [0], capture=True, trace=True)
+                size = len(instrumented.split("__lua__\n")[1].split("\n__gfx__")[0])
+                self.assertIn(f"{size} / 65535", replay)
+                self.assertIn("function _spiel_trace", instrumented)
+                self.assertIn("pget(x,y)", instrumented)
             custom = cli("budget", "river/riverbank.spiel", "river/kitchen.spiel", "river/bridge.spiel",
                          "--template", "river/ride.p8")
             self.assertEqual(report, custom)
@@ -54,6 +63,9 @@ class PackageTests(unittest.TestCase):
                 size = len(cart.split("__lua__\n")[1].split("\n__gfx__")[0])
                 self.assertIn(f"{size} / 65535", report)
             self.assertNotIn("local data=split(", spiel.cartridge("lamp"))
+            cli("example", "moonpost", "post")
+            cli("build", "post/moonpost.spiel")
+            self.assertEqual((Path(tmp) / "build/moonpost.p8").read_text(), spiel.cartridge("moonpost"))
             cli("example", "lamp", "workshop")
             cli("check", "workshop/lamp.spiel")
             output = Path(tmp) / "build/lamp.p8"
@@ -64,6 +76,11 @@ class PackageTests(unittest.TestCase):
             (Path(tmp) / "workshop/lamp.spiel").write_text("start nowhere\n")
             cli("build", "workshop/lamp.spiel", error="unknown room")
             self.assertEqual(output.read_text(), spiel.cartridge("lamp"))
+
+    def test_lua_field_names(self):
+        self.assertEqual(lua({"idle": 1}), "{idle=1}")
+        for key in ("function", "end", "item:target", "anything_else"):
+            self.assertEqual(lua({key: 1}), '{["' + key + '"]=1}')
 
     def test_budget_export(self):
         data = bytearray(32768)

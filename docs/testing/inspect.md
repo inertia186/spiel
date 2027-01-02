@@ -70,7 +70,11 @@ mindful of unpublished content when sharing the JSON. You can read it
 offline after editing your story. Native replay checks the original
 cartridge, the recorded steps and the end-of-tick states. The map
 describes the recorded version. New edits may have shifted line numbers.
-The tracer runs only in temporary test builds.
+The tracer runs only in temporary test builds. A shared item instruction
+shows the definition followed by `via` and the calling line. To follow a
+letter into the bag, record `spiel test --demo moonpost --life early_shift
+--trace --output .tmp/post` and run
+`spiel inspect .tmp/post/moonpost-early_shift-1.json --trace --at 1`.
 
 ## Check the rail
 

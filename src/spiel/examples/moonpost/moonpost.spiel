@@ -1,0 +1,72 @@
+import inventory
+start hill
+
+actor player sprite 1
+  animation walk every 4 ticks frames 2 1
+actor lark sprite 3
+actor bat sprite 4
+
+item sunrise sprite 5
+  property pickup "sunrise letter in your bag."
+  property delivery "the lark breaks the seal."
+item sunset sprite 6
+  property pickup "sunset letter in your bag."
+  property delivery "the bat breaks the seal."
+
+flag early
+flag late
+
+fallback use
+  say player "i should ask who it's for."
+
+room hill
+  walk from 12 to 108
+  place player at 48 82
+  place sunrise at 48 69
+  place sunset at 72 69
+  place lark at 12 76
+  place bat at 108 76
+
+  on take sunrise within 13
+    do collect sunrise
+  on take sunset within 13
+    do collect sunset
+
+  on talk lark within 13
+    if early
+      say lark "tea at twilight! i'll need a nap first."
+    else
+      say lark "i sing the sun up. any letters for me?"
+  on talk bat within 13
+    if late
+      say bat "tea at twilight! i'll bring the moths."
+    else
+      say bat "i tuck the sun in. any letters for me?"
+
+  on use sunset with lark within 13
+    say lark "that's my bedtime. try the night shift."
+  on use sunrise with bat within 13
+    say bat "ugh. mornings. try the early shift."
+
+  on use sunrise with lark within 13
+    do deliver sunrise
+    set early
+    if late
+      go tea
+  on use sunset with bat within 13
+    do deliver sunset
+    set late
+    if early
+      go tea
+
+room tea
+  place player at 33 82
+  place lark at 52 76
+  place bat at 76 76
+  on enter
+    say lark "first time we've both been awake."
+    say bat "quick. before the tea gets cold."
+  on talk lark
+    say lark "so that's who turns the sun off!"
+  on talk bat
+    say bat "so that's who turns the sun on!"

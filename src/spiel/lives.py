@@ -13,7 +13,7 @@ DRIVER = ENGINE.with_name("spieler-lives.lua")
 PICO8 = os.getenv("PICO8_BIN", "/Applications/PICO-8.app/Contents/MacOS/pico8")
 BUTTONS = ("left", "right", "up", "down", "z", "x")
 MAX_TICKS = 4096
-OPTIONAL_FIELDS = {"target", "verb", "item", "speaker", "choice", "saved_choice", "ambient_speaker"}
+OPTIONAL_FIELDS = {"target", "verb", "item", "speaker", "choice", "saved_choice", "ambient_speaker", "notice_left"}
 
 
 def lives(path):
@@ -83,12 +83,13 @@ def validate_tape(seed, inputs):
         raise ValueError("Invalid button tape")
 
 
-def play(cart, seed, inputs, states, *, capture=False, steps=None):
+def replay_cart(cart, seed, inputs, *, capture=False, trace=False):
+    """Instrument a temporary copy for replay or budget measurement."""
     validate_tape(seed, inputs)
     code, art = cart.replace("\r\n", "\n").split("\n__gfx__\n", 1)
     setup = f'\nlocal seed,tape={seed},"{bytes(inputs).hex()}"\n'
     driver = DRIVER.read_text()
-    if steps is not None:
+    if trace:
         dispatch = "  t.pc+=1\n"
         if code.count(dispatch) != 1:
             raise ValueError("Expected one Spieler instruction dispatch for tracing")
@@ -97,11 +98,16 @@ def play(cart, seed, inputs, states, *, capture=False, steps=None):
     code += setup + driver
     if capture:
         code += "\n" + DRIVER.with_name("spieler-frame.lua").read_text()
-    if len(code.split("__lua__\n", 1)[1]) > 65535:
+    return code + "\n__gfx__\n" + art
+
+
+def play(cart, seed, inputs, states, *, capture=False, steps=None):
+    game = replay_cart(cart, seed, inputs, capture=capture, trace=steps is not None)
+    if len(game.split("__lua__\n", 1)[1].split("\n__gfx__\n", 1)[0]) > 65535:
         raise ValueError("Test cart exceeds the PICO-8 source budget")
     with tempfile.TemporaryDirectory(prefix="spieler-life-") as tmp:
         path = Path(tmp) / "life.p8"
-        path.write_text(code + "\n__gfx__\n" + art)
+        path.write_text(game)
         try:
             proc = subprocess.run([PICO8, "-x", path], stdout=subprocess.PIPE,
                                   stderr=subprocess.STDOUT, timeout=90)
