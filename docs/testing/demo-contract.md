@@ -18,8 +18,13 @@ The top of the bridge gives a clue. Tuning the echo underneath replaces
 the knight's roar. Tuning before meeting the dragon must still require
 his invitation. Both routes leave the wrench available for the pie.
 
+Hold X and select an item with Left/Right in each demo. Up/Down should
+change the action without moving the player. Release X to cancel or
+press Z while holding X to confirm. At the bridge, check that Return
+works on every row at the left edge.
+
 Walk down to the bridge rail. Hold an item selected while the knight
-speaks. Cancel the options menu, wave to a passing boat and reserve
+speaks. Release X, wave to a passing boat and reserve
 both seats without opening the kitchen window. A player one pixel back
 from the rail cannot reach the child.
 

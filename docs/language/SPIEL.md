@@ -208,21 +208,20 @@ The same verb and target can have only one handler. An out-of-range
 handler also suppresses the fallback for that verb on that target.
 
 Walking suggests the nearest available target by that same distance,
-with placement order breaking ties. Keep the selected verb while the same
-target stays nearest and the verb remains in range. In a horizontal
-room, Up/Down cycles through available target and verb pairs. Rooms
-without `walk` keep separate target and verb controls.
+with placement order breaking ties. In a room without `walk`, Left/Right
+selects a target. **Z** performs the action shown beside it.
 
-In a rectangle, **Z** performs the suggested action. **X** opens options
-when the player carries an item or has multiple actions. Up/Down cycles
-through actions. Left/Right cycles through carried items and `hand`
-(empty hands). Press **Z** to act or **X** to cancel. The player holds
-still in the menu. Background speakers and boats continue. The available
-actions change as moving targets enter or leave reach.
+Hold **X** when the menu prompt appears. The yellow cursor moves from
+the scene to the options panel. Up/Down cycles through target and verb
+pairs. Left/Right cycles through carried items and `hand` (empty hands).
+Keep **X** held and press **Z** to act. Release **X** first to cancel
+and restore the suggested action. The player stays still in the menu.
+Background speakers and boats continue. The available actions change
+as moving targets enter or leave reach.
 
 In the [kitchen](../../src/spiel/examples/ride/kitchen.spiel), the window
 and pie are both within reach at the counter. Spieler suggests examining
-the nearer pie. Up/down still lets the player choose a window action.
+the nearer pie. Hold **X** and press **Down** to select the window.
 
 Item interactions can use the same reach limit. In The Ride the player
 must be within 13 pixels of the pie to examine it or use the wrench.
@@ -233,8 +232,8 @@ must be within 13 pixels of the pie to examine it or use the wrench.
     say player "the pie comes loose. the steam comes with it."
 ```
 
-In a walking room, **X** keeps the current target if it is still available.
-While carrying a selected item, walking favors other targets over the player.
+Selecting an item keeps the current target if it is still available.
+The item selection ends when the menu closes.
 The `give` instruction moves the pie into inventory. The wrench stays there
 too unless the handler explicitly removes it.
 
@@ -418,12 +417,17 @@ Each `life NAME` starts a fresh game. Give it a unique name other than
   and releases them for one tick. Use `left`, `right`, `up`, `down`, `z` or `x`.
 - `hold BUTTON ... N ticks` holds the buttons together for N ticks and
   releases them for one tick. The release counts toward the life limit.
+- `press BUTTON ...` sets the buttons for one tick with no release tick.
+  Add `N ticks` to set them for exactly N ticks. Each line specifies all
+  buttons for its ticks. For example, `press x right` followed by
+  `tap x z` selects the first item and confirms it without releasing X
+  in between.
 - `wait N ticks` advances the game with all buttons released.
 - `expect FIELD VALUE` checks the last completed tick without advancing
   time. Try `room`, `target`, `verb`, `item`, `speaker`, `page`, `choice`
   or `saved_choice`. Use `ambient_speaker`, `ambient_page` and `ambient_age`
-  for the caption. Choice and page numbers start at 1. In a walk
-  rectangle, `expect picker true` checks that options are open.
+  for the caption. Choice and page numbers start at 1. Use
+  `expect picker true` to check that options are open in any room.
 - `expect FIELD NAME VALUE` checks a named property. Use `frame` with
   a pose name, or `visible`, `has`, `taken` and `flag` with `true` or
   `false`. Flags used by the story start out false. An unknown name

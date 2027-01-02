@@ -50,7 +50,7 @@ local function snapshot()
  field("room",s.room)
  field("target",s.target)
  field("item",s.item)
- if s.scene.walk and s.scene.walk[3] then field("picker",s.picker or false) end
+ field("picker",s.picker or false)
  if not s.task then
   assert(not s.item or s.bag[s.item],"missing selected item")
   if s.target then

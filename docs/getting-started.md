@@ -22,7 +22,12 @@ The art file is a template. Load the built cartridge to play.
 
 Press **Z** to light the lamp. A key appears. Press **Right**, then **Z**
 to take it. The cursor returns to the lamp. Press **Right** to select
-the door, **X** to select the key, then **Z** to unlock the door.
+the door. In the development checkout, **hold X** and press **Right**
+to select the key. Keep holding **X** and press **Z** to unlock the
+door. Releasing **X** before pressing **Z** puts the key away.
+
+In the published 0.1.0 package, tap **X** to select the key and then
+press **Z**.
 
 ## 3. Read the scene
 

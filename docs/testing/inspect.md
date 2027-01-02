@@ -77,7 +77,7 @@ The tracer runs only in temporary test builds.
 The `rail_wave` life approaches the same passenger from the bridge.
 The child appears on tick 419, one pixel out of reach. On tick 420
 the player takes the last step to the rail. The knight speaks on
-tick 451 with the wrench selected. Cancelling options puts Wave back
+tick 451 with **X** held and the wrench selected. Releasing **X** puts Wave back
 on **Z**. Try these four ticks with `--at` to see what changed.
 
 ```sh

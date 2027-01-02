@@ -10,7 +10,7 @@ Let a room opt into a horizontal walk interval and let individual verbs
 specify their reach. The dock needs one row of movement. A navigation
 mesh or automatic pathfinding would add cartridge cost without helping
 this scene. Keep scene geometry in SPIEL so the runtime can work with
-other stories. Up/down cycles through actions while left/right walks.
+other stories. Left/Right walks. Hold X and use Up/Down for actions.
 
 The kitchen uses the same interval and action ranges. Walking past the
 window brings the pie into reach. Walking back to the landing makes

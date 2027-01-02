@@ -28,10 +28,15 @@ spiel run ride
 spiel run station
 ```
 
-In rooms without walking, use left and right to select a target, up and down to select a verb or
-reply, and **Z** to act or advance dialogue. **X** cycles through carried
-items and back to empty hands. When an item is selected, choose a target
-and press **Z** to use it.
+While the yellow arrow points into the scene, walk with the arrows or
+use **Left/Right** to select a target in rooms without walking. Press
+**Z** for the suggested action. In dialogue, use **Up/Down** to pick a
+reply and **Z** to answer or advance.
+
+When **Hold X Menu** appears, hold **X** to bring the cursor into the
+options panel. Keep holding **X** as you use **Up/Down** to choose an
+action or **Left/Right** to choose an item. Press **Z** to confirm.
+Let go of **X** without confirming to return empty-handed to the scene.
 
 - **Ride (0.2 experiment).** Look at the lit window or talk to the kid
   while the boat rounds the bend. The knight calls out, the dragon
@@ -39,25 +44,24 @@ and press **Z** to use it.
   **Left/Right** to select **Dock** and **Z** to step off. The boat
   waits while you read. Walk right past **Board** until **Climb** appears.
   Press **Z** to go upstairs.
-  Walk right from the landing until **Window** appears. Use **Up/Down**
-  to choose an action. Wave through the closed window, then open it and
+  Walk right from the landing until **Window** appears. Hold **X** and use
+  **Up/Down** to choose an action. Wave through the closed window, then open it and
   wave again. After the child replies, walk farther right to examine
   the pie. Walk left to the stairs and press **Z** to descend. Follow
-  the clue to find a tool, take it upstairs and press **X** at the pie
-  to select it. Press **Z** to use it. At the open window, press **X**
-  until the pie is selected, then **Z** to put it on the sill. Stay
+  the clue to find a tool and take it upstairs. At the pie, hold **X**,
+  press **Right** to pick the wrench and **Z** to use it. At the open
+  window, hold **X**, choose the pie and press **Z**. Stay
   upstairs for the next boat. Try walking as it arrives or waving while
   it sails past. The child's comment clears automatically. Descend the
   stairs, board the boat and look at the same window from the water.
   Try talking to your fellow passenger again. Past the stairs, cross
   the bridge. All four arrows walk here. The golden rail looks down
-  on the boats. Press **X** for options when offered. Left/Right picks
-  a carried item or an empty hand and Up/Down changes actions. Press
-  **Z** to confirm or **X** to go back.
+  on the boats. Follow the dock sign left and press **Z** at **Return**
+  anywhere along the left edge.
 - **Station.** Talk to the porter. Highlight the second question and
   wait for the announcement. Change your answer and press **Z** while
-  the announcer speaks. Pick up the claim ticket, press **X** and use
-  it on the porter. The announcement needs no acknowledgement.
+  the announcer speaks. Pick up the claim ticket. With the porter
+  selected, hold **X**, press **Right** and then **Z**. The announcement needs no acknowledgement.
 
 These controls describe the source checkout. Cartport builds from a pinned
 SPIEL revision and may show an earlier version.
@@ -80,7 +84,7 @@ SPIEL revision and may show an earlier version.
    before the invitation counts too.
 4. Back on the riverbank, walk left to **Board**. Once you hear the roar, select
    **Arch** and **Sail on**. Keep the photo. You can show it to the
-   dragon using **X**, Left/Right to select the photo, then **Z**.
+   dragon by holding **X**, selecting the photo and pressing **Z**.
    The pie puzzle works independently.
 
 </details>

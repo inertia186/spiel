@@ -46,15 +46,18 @@ or talk to the kid, then **Z** to act. When the boat stops, select
 **Dock** and press **Z** to step ashore. Now the arrows
 [walk](docs/language/SPIEL.md#walking-and-reach). Walk right past the
 moored boat and press **Z** at the stairs to climb. Upstairs,
-walk right to the window and pie, or left to the stairs. Use **Up/Down**
-to change actions and **Z** to act. Examine the pie for a clue, then
-try **X** to select a tool from your inventory. Go back downstairs and
-board again to see what changed from the water.
+walk right to the window and pie, or left to the stairs.
+
+**Z** performs the action beside it. When you see **Hold X Menu**,
+**hold X** to move the cursor into the menu. Use **Up/Down** for actions
+and **Left/Right** for items. Press **Z** while holding **X** to confirm,
+or let go of **X** to cancel. Try this at the window to wave. Examine
+the pie for a clue, then try a tool. Go back downstairs and board
+again to see what changed from the water.
 
 Walk past the stairs to the bridge. Here the four arrows let you walk
-up to the performers or down to the rail. **Z** takes the suggested
-action. When **X Options** appears, **X** opens the menu. Use Left/Right
-for items, Up/Down for actions, **Z** to confirm and **X** to cancel.
+up to the performers or down to the rail. Follow the dock sign left
+and press **Z** at **Return** to get back to the riverbank.
 Someone up here has been waiting thirty years to see the end of the ride.
 See if you can get him aboard.
 The [walkthrough](docs/engines/SPIELER.md#two-rows) includes spoilers.

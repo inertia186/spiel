@@ -11,8 +11,21 @@ life last_boat
   expect has key true
   tap right
   expect target door
-  tap x
+  press x right
   expect item key
-  tap z
+  press x up
+  expect target lamp
+  wait 1 ticks
+  expect picker false
+  expect target door
+  expect absent item
+  expect frame door idle
+  press x
+  expect picker true
+  press x right
+  expect item key
+  tap x z
+  expect picker false
+  expect absent item
   expect frame door open
   expect speaker player

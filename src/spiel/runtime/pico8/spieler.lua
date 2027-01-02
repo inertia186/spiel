@@ -227,8 +227,8 @@ function menu_refresh(dx,dy,changing_item)
   if s.bag[name] then add(s.inventory,name) end
  end
  if not s.bag[s.item] then s.item=nil end
- -- Walking rooms combine target and verb in one list.
- if s.scene.walk then
+ -- In the menu, up/down always selects a complete action.
+ if s.scene.walk or s.picker then
   local nearest,best=1,128
   local previous=s.target and s.actions[s.verb][1]
   local keep=nil
@@ -240,7 +240,8 @@ function menu_refresh(dx,dy,changing_item)
      a[3]=name
      add(s.actions,a)
      if name==s.target and a[1]==previous then keep=#s.actions end
-     local d=s.item and name=="player" and 127 or distance(name)
+     local d=s.scene.walk and distance(name) or 0
+     if s.item and name=="player" then d=127 end
      if changing_item and name==s.target then d=-1 end
      if d<best then nearest=#s.actions best=d end
     end
@@ -262,32 +263,38 @@ function menu_refresh(dx,dy,changing_item)
    if name==s.target then index=#targets end
   end
  end
- if #targets==0 then s.target=nil return end
- local name=targets[cycle(index,dx,#targets)]
- if name!=s.target then s.verb=1 end
- s.target=name
  s.targets=#targets
+ if #targets==0 then s.target=nil s.actions={} return end
+ local name=targets[cycle(index,dx,#targets)]
+ s.target=name
  s.actions=menu_actions(name)
- s.verb=cycle(s.verb,dy,#s.actions)
+ s.verb=1
 end
 
 function can_pick()
  return #s.inventory>0 or #s.actions>1
 end
 
+function close_menu()
+ s.picker=nil
+ s.item=nil
+ s.target=s.focus
+ s.verb=1
+end
+
 function input_action()
  local bounds=s.scene.walk
  local area=bounds and bounds[3]
- if area and btnp(5) then
-  if s.picker then
-   s.picker=nil s.item=nil s.target=nil
-  elseif can_pick() then
-   s.picker=true
-  end
-  s.stride=0
+ if s.picker and not btn(5) then
+  close_menu()
   return
  end
- local step=s.picker and axis(0,1) or btnp(5) and 1 or 0
+ if btn(5) and not s.xheld and can_pick() then
+  s.focus=not bounds and s.target or nil
+  s.picker=true
+  s.stride=0
+ end
+ local step=s.picker and axis(0,1) or 0
  if step!=0 then
   local i=0
   if s.item then
@@ -297,16 +304,16 @@ function input_action()
   s.item=s.inventory[(i+step)%(#s.inventory+1)]
   s.verb=1
  end
- local dx=axis(0,1,bounds and btn)
- local dy=axis(2,3,area and not s.picker and btn)
+ local dx,dy=axis(0,1,bounds and btn),0
  if s.picker then
-  dx=0
+  dx,dy=0,axis(2,3)
  elseif bounds then
   local p=s.stage.player
   if not visible("player") or p.x+dx<bounds[1] or p.x+dx>bounds[2] then dx=0 end
   p.x+=dx
   if dx!=0 then s.left=dx<0 end
   if area then
+   dy=axis(2,3,btn)
    if not visible("player") or p.y+dy<bounds[3] or p.y+dy>bounds[4] then dy=0 end
    p.y+=dy
    if dx==0 then dx=dy end
@@ -316,10 +323,8 @@ function input_action()
  end
  menu_refresh(dx,dy,step!=0)
  if s.target and btnp(4) then
-  s.picker=nil
   local pc=s.actions[s.verb][2]
-  if bounds and s.item then s.target=nil end
-  s.item=nil
+  if s.picker then close_menu() end
   if pc then
    s.task={pc=pc}
   else
@@ -348,6 +353,7 @@ function _update()
  else
   input_action()
  end
+ s.xheld=btn(5)
  -- Run room activity after input so it sees this tick's actions.
  for timer in all(s.timers) do
   if timer.task then
@@ -358,6 +364,7 @@ function _update()
    execute(timer.task)
   end
  end
+ if s.task and s.picker then close_menu() end
  if s.task then s.stride=0 else menu_refresh(0,0) end
 end
 
@@ -397,7 +404,7 @@ function draw_controls()
   end
  elseif t and t.options then
   panel(92)
-  print("choose",4,96,10)
+  print("u/d choose",4,96,10)
   print("z >",113,96,6)
   local first=max(1,t.cursor-2)
   for i=first,min(first+2,#t.options) do
@@ -406,37 +413,36 @@ function draw_controls()
    print(t.options[i][1],10,y,i==t.cursor and 7 or 6)
   end
  elseif not t then
-  panel(112)
-  local area=s.scene.walk and s.scene.walk[3]
+  local walk=s.scene.walk
   if s.picker then
-   if #s.actions>1 then print("u/d",2,122,6) end
-   if #s.inventory>0 then print("< "..label(s.item or "hand").." >",24,122,10) end
-   if not s.target then print("no target",2,114,6) end
-   print("x back",102,122,12)
-  elseif area then
-   print("arrows walk",2,122,6)
-   if can_pick() then print("x options",90,122,12) end
-  elseif s.scene.walk then
-   print("l/r walk",2,122,6)
-   if #s.actions>1 then print(#s.inventory>0 and "u/d" or "u/d action",40,122,10) end
+   panel(102)
+   rectfill(0,102,127,109,10)
+   print("options",2,104,1)
+   print("release x to exit",58,104,1)
+   print(">",2,113,10)
+   if #s.actions>1 then print("u/d action",2,122,6) end
+   if #s.inventory>0 then
+    local item=label(s.item or "hand")
+    print("l/r < "..item.." >",94-#item*4,122,12)
+   end
+   if not s.target then print("no target",10,113,6) end
+  else
+   panel(112)
+   if walk then print(walk[3] and "arrows walk" or "l/r walk",2,122,6)
+   elseif s.targets>1 then print("l/r target",2,122,6) end
+   if #s.inventory>0 then spr(story.entities[s.inventory[1]].frames.idle,70,120) end
+   if can_pick() then print("hold x menu",82,122,12) end
   end
   if s.target then
-   local p=s.stage[s.target]
-   local x,y=p.x+3,max(5,p.y-3+flr(sin(time())*1.5))
-   for i=0,2 do line(x-i,y-i,x+i,y-i,10) end
-   local verb=label(s.actions[s.verb][1])
-   print((s.targets>1 and "< " or "")..label(s.target)..(s.targets>1 and " >" or ""),2,114,7)
-   print(verb,112-#verb*4,114,10)
-   print("z",120,114,11)
-   if not s.scene.walk then
-    if #s.actions>1 then print("up/down: action",2,122,6)
-    elseif s.targets>1 then print("l/r target",2,122,6) end
+   if not s.picker then
+    local p=s.stage[s.target]
+    local x,y=p.x+3,max(5,p.y-3+flr(sin(time())*1.5))
+    for i=0,2 do line(x-i,y-i,x+i,y-i,10) end
    end
-  end
-  if not area and #s.inventory>0 then
-   local item=s.item or s.inventory[1]
-   spr(story.entities[item].frames.idle,64,120)
-   print("x "..label(item),72,122,s.item and 10 or 12)
+   local verb=label(s.actions[s.verb][1])
+   print(label(s.target),s.picker and 10 or 2,113,7)
+   print(verb,112-#verb*4,113,10)
+   print("z",120,113,11)
   end
  end
 end

@@ -7,14 +7,13 @@ approach the rail to wave at a moving passenger. A single horizontal
 interval cannot distinguish those positions.
 
 A rectangular room uses all four arrows for walking, checks both axes
-of reach and suggests an action on **Z**. **X** opens the other actions
-and carried items when available. It keeps the player still and leaves
-timers and performances running. The menu can close without performing
-an action. Monkey Lives records the menu as `picker`.
+of reach and suggests an action on **Z**. Holding **X** moves the cursor
+into a menu of available actions and items. The player stays still while
+timers and performances continue. Release **X** to cancel or press **Z**
+while holding **X** to confirm. Monkey Lives records the menu as `picker`.
 
 The declaration extends the existing walk bounds with a pair of vertical
-limits. Older horizontal rooms keep Up/Down for verbs. Rooms without
-walking keep target selection. All modes share the same actions, reach
-limits and inventory. Diagonal input advances one pixel on each free
+limits. All rooms use the same menu, reach rules and inventory. Rooms
+without walking keep Left/Right for target selection outside the menu. Diagonal input advances one pixel on each free
 axis. The bounds apply to the player's top left. This experiment covers
 open floors. Obstacles and automatic routes remain design goals.

@@ -307,6 +307,8 @@ function high_bridge()
   rectfill(i,52,i+7,65,4)
   lamp(i+3,50)
  end
+ rectfill(1,81,27,89,1)
+ print("< dock",3,83,11)
  line(0,25,43,38,0)
  for x=0,40,8 do lamp(x,30+x*0.3) end
  if visible("kid") then

@@ -56,9 +56,13 @@ life wave_back
   expect target window
   tap z
   expect frame window open
-  tap down
+  press x down
+  expect picker true
   expect verb wave
-  tap z
+  press x
+  tap x z
+  expect picker false
+  expect verb open
   expect flag wave_pending true
   wait 123 ticks
   expect visible kid true
@@ -70,7 +74,8 @@ life wave_back
   expect visible kid false
 
   # Queue a second greeting and leave before the next boat.
-  tap z
+  press x down
+  press x z
   expect flag wave_pending true
   hold left 24 ticks
   expect target stairs
@@ -111,25 +116,27 @@ life loose_pie
   expect has wrench true
 
   # The wrong target leaves the tool in the inventory.
-  tap x
+  press x
+  press x right
   expect item wrench
   expect target stairs
-  tap z
+  tap x z
   expect speaker player
   expect has wrench true
   expect has pie false
   tap z
   hold right 27 ticks
   expect target pie
-  tap x
+  press x right
   expect item wrench
   expect target pie
   expect verb use
-  tap left
+  press x up
   expect target window
-  tap right
+  press x down
   expect target pie
-  tap z
+  expect at player 51 39
+  tap x z
   expect has pie true
   expect visible pie false
   expect has wrench true
@@ -146,15 +153,20 @@ life loose_pie
   expect room kitchen
   expect visible pie false
   expect has pie true
-  tap x
+  press x right
   expect item wrench
-  tap x
+  press x
+  press x right
   expect item pie
+  wait 1 ticks
+  expect absent item
+  expect picker false
 
   # A closed window leaves the pie in your pocket.
   hold right 24 ticks
   expect target window
-  tap z
+  press x left
+  tap x z
   expect speaker player
   expect has pie true
   expect frame window idle
@@ -162,26 +174,27 @@ life loose_pie
   expect verb open
   tap z
   expect frame window open
-  tap x
-  tap x
+  press x left
   expect item pie
-  tap z
+  tap x z
   expect frame window with_pie
   expect has pie false
   expect has wrench true
   expect visible pie false
 
   # No wave required. The passenger speaks under the window.
-  wait 157 ticks
+  wait 159 ticks
   expect visible kid true
   expect flag pie_noticed false
   wait 1 ticks
   expect flag pie_noticed true
   expect ambient_speaker kid
   expect flag waved_back false
-  tap down
+  press x down
   expect verb wave
   expect ambient_speaker kid
+  wait 1 ticks
+  expect verb open
   wait 120 ticks
   expect visible kid false
   hold left 24 ticks
@@ -214,16 +227,15 @@ life passing_boat
   tap z
   hold right 24 ticks
   tap z
-  tap down
-  expect verb wave
-  wait 149 ticks
+  wait 151 ticks
   # Start walking on the arrival tick. Wave as the boat approaches.
   hold left 5 ticks
   expect visible kid true
-  expect verb wave
-  tap z
+  expect verb open
+  press x down
+  tap x z
   expect flag wave_pending true
-  wait 32 ticks
+  wait 31 ticks
   expect flag waved_back false
   wait 1 ticks
   expect flag waved_back true
@@ -282,8 +294,9 @@ life two_rows
   tap z
   hold right 24 ticks
   tap z
-  tap down
-  tap z
+  press x down
+  press x
+  tap x z
   expect flag wave_pending true
   wait 190 ticks
   expect flag waved_back true
@@ -317,12 +330,12 @@ life two_rows
   hold right 82 ticks
   tap z
   hold right 64 ticks
-  tap x
+  press x
   expect picker true
-  tap right
+  press x right
   expect item photo
   expect target dragon
-  tap z
+  tap x z
   expect speaker dragon
   expect has photo true
 
@@ -338,11 +351,10 @@ life hollow_arch
   expect room bridge
 
   # Try the wrong side of the same bridge, then invite the dragon.
-  tap x
-  tap right
+  press x right
   expect item wrench
   expect target bridge
-  tap z
+  tap x z
   expect speaker player
   tap z
   expect speaker dragon
@@ -360,16 +372,16 @@ life hollow_arch
   hold left 64 ticks
   tap z
   expect room riverbank
-  tap down
+  press x down
   expect verb look
-  tap z
+  tap x z
   expect speaker player
   tap z
 
   # Tune the arch instead of asking the knight to cover.
-  tap x
+  press x right
   expect target bridge
-  tap z
+  tap x z
   expect frame bridge idle
   tap z
   expect speaker echo
@@ -383,8 +395,8 @@ life hollow_arch
   tap z
   hold right 24 ticks
   tap z
-  tap down
-  tap z
+  press x down
+  tap x z
   wait 190 ticks
   expect flag waved_back true
   hold left 24 ticks
@@ -448,18 +460,19 @@ life rail_wave
   expect at player 54 70
   expect target kid
   expect verb wave
-  tap x
-  tap right
+  press x 2 ticks
+  press x right
+  press x
   expect picker true
   expect item wrench
   expect absent ambient_speaker
-  wait 26 ticks
+  press x 26 ticks
   expect at player 54 70
   expect at kid 54 89
   expect ambient_speaker knight
   expect item wrench
   expect picker true
-  tap x
+  wait 2 ticks
   expect picker false
   expect absent item
   expect verb wave

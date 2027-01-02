@@ -36,10 +36,10 @@ room bridge
     play kid wave
     set waved_back
 
-  on return bridge within 10
+  on return bridge within 12
     go riverbank at 94 100
 
-  on use wrench with bridge within 10
+  on use wrench with bridge within 12
     say player "clank."
     say dragon "an excellent duck. try that underneath. the arch is hollow."
 
